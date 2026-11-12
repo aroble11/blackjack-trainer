@@ -34,6 +34,7 @@ import { DECK_CHOICES, AMOUNT_CHOICES, choicesWith, settingsPending, QUIZ_EVERY 
 import { canVibrate } from '../assets/haptics.js';
 import { canKeepAwake } from './wake-lock.js';
 import { icon } from '../assets/icons.js';
+import { APPEARANCE_CHOICES, APPEARANCE_LABELS } from '../assets/theme.js';
 import { renderTrainer } from './trainer-screen.js';
 
 const cardFront = cardFaceSvg;
@@ -274,6 +275,35 @@ function renderRulesSettings(r) {
       ${r.blackjackPayout === 1.2 ? '<p class="settings-example">6 to 5 roughly triples the house edge — avoid these tables if you can.</p>' : ''}`;
 }
 
+/** A row of look choices (table / card face / card back), each a swatch over its name. */
+function lookRow(label, key, current, enabled = true) {
+  const id = `look-${key}`;
+  return `<div class="settings-row settings-row-stack">
+        <span class="settings-label" id="${id}">${label}</span>
+        <div class="seg seg-look" role="radiogroup" aria-labelledby="${id}">
+          ${APPEARANCE_CHOICES[key]
+            .map((value) => {
+              const on = enabled && value === current;
+              return `<button class="seg-btn${on ? ' on' : ''}" data-action="setAppearance" data-value="${key}=${value}"
+                         role="radio" aria-checked="${on}"${enabled ? '' : ' disabled'}>
+                    <span class="swatch sw-${key}-${value}" aria-hidden="true"></span>${APPEARANCE_LABELS[key][value]}</button>`;
+            })
+            .join('')}
+        </div>
+      </div>`;
+}
+
+/** Settings → Appearance. Cosmetic only, so a choice shows on the table at once. */
+function renderAppearanceSettings(s) {
+  const face = s?.cardFace ?? APPEARANCE_CHOICES.cardFace[0];
+  const noir = face === 'noir';
+  return `<div class="settings-section">Appearance</div>
+      ${lookRow('Table', 'tableTheme', s?.tableTheme ?? APPEARANCE_CHOICES.tableTheme[0])}
+      ${lookRow('Card face', 'cardFace', face)}
+      ${lookRow('Card back', 'cardBack', s?.cardBack ?? APPEARANCE_CHOICES.cardBack[0], !noir)}
+      ${noir ? '<p class="settings-example">Noir cards have their own black and gold back.</p>' : ''}`;
+}
+
 function teachingToggle(key, label, t, enabled = true) {
   return switchRow('toggleTeaching', key, label, !!t[key] && enabled, enabled);
 }
@@ -365,6 +395,7 @@ function renderSettingsPanel(g, options) {
         </button>
       </div>
       <p class="settings-example">${on ? '4 or 14 · soft' : '14 · soft'}</p>
+      ${renderAppearanceSettings(options.settings)}
       <div class="settings-section">Device</div>
       ${deviceToggle('toggleVibration', 'Vibration', options.settings?.vibration ?? true, canVibrate())}
       ${deviceToggle('toggleKeepAwake', 'Keep screen on', options.settings?.keepAwake ?? true, canKeepAwake())}

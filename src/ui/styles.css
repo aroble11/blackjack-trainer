@@ -1,19 +1,52 @@
 :root {
-  --felt: #0e7a44;
-  --felt-dark: #075f33;
-  --felt-edge: #043d20;
-  --gold: #e8c66a;
-  --gold-dim: #b9923e;
-  --paper: #f5f3ec;
-  --ink: #14110c;
-  --card-red: #c0392b;
-  --wood: #6b4a2b;
-  --wood-dark: #3f2a16;
-  --wood-light: #95673a;
+  /* Table theme. These are the Emerald club defaults; the other tables below
+     override the same variables, keyed on <html data-table="..."> (set by
+     applyAppearance in src/assets/theme.js from Settings -> Appearance).
+     --accent is the trim colour (brass / mint / gold), --ink the text on it,
+     --chrome-* the raised pills and round buttons, --bar-bg the quiet strips. */
+  --felt: #1a7050;
+  --felt-dark: #0f5038;
+  --felt-edge: #0a3626;
+  --accent: #d9b866;
+  --accent-dim: #a88a45;
+  --accent-rgb: 217, 184, 102;
+  --paper: #f3efe3;
+  --ink: #1d1a16;
+  --chrome-hi: #18604a;
+  --chrome-lo: #0b3828;
+  --bar-bg: rgba(0, 0, 0, 0.28);
   --win: #3ec46d;
   --lose: #d6584f;
-  --push: #e8c66a;
+  --push: var(--accent);
   color-scheme: dark;
+}
+
+:root[data-table='midnight'] {
+  --felt: #27375a;
+  --felt-dark: #1a2540;
+  --felt-edge: #101726;
+  --accent: #5eead4;
+  --accent-dim: #2fa896;
+  --accent-rgb: 94, 234, 212;
+  --paper: #e6edf7;
+  --ink: #0b2b27;
+  --chrome-hi: #2c3d63;
+  --chrome-lo: #151e33;
+  --bar-bg: rgba(255, 255, 255, 0.07);
+}
+
+:root[data-table='noir'] {
+  --felt: #1e2127;
+  --felt-dark: #14161a;
+  --felt-edge: #0c0d10;
+  --accent: #c9a961;
+  --accent-dim: #94793f;
+  --accent-rgb: 201, 169, 97;
+  --paper: #ece6d5;
+  --ink: #17130a;
+  --chrome-hi: #262a31;
+  --chrome-lo: #121317;
+  --bar-bg: rgba(201, 169, 97, 0.08);
 }
 
 * {
@@ -96,7 +129,8 @@ body {
     max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Wood rail along the bottom edge — the chip tray and controls rest on it. */
+/* A darker band along the bottom edge, under a hairline of trim — the chip
+   tray and controls rest on it. */
 .game::before {
   content: '';
   position: absolute;
@@ -104,9 +138,8 @@ body {
   right: 0;
   bottom: 0;
   height: 84px;
-  background: linear-gradient(var(--wood-light), var(--wood) 38%, var(--wood-dark));
-  border-top: 2px solid rgba(0, 0, 0, 0.35);
-  box-shadow: 0 -5px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: linear-gradient(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.5));
+  border-top: 1px solid rgba(var(--accent-rgb), 0.28);
   z-index: 0;
   pointer-events: none;
 }
@@ -134,12 +167,12 @@ body {
 .bankroll {
   font-size: 1.35rem;
   font-weight: 800;
-  color: var(--gold);
+  color: var(--accent);
   padding: 0.2rem 0.95rem;
   border-radius: 999px;
-  background: linear-gradient(var(--wood-light), var(--wood-dark));
-  border: 1px solid rgba(0, 0, 0, 0.4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 5px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(var(--chrome-hi), var(--chrome-lo));
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 5px rgba(0, 0, 0, 0.3);
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
   letter-spacing: 0.01em;
 }
@@ -147,7 +180,7 @@ body {
 .bankroll-start {
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--gold);
+  color: var(--accent);
   opacity: 0.6;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -182,28 +215,40 @@ body {
   font-size: 1.05rem;
   line-height: 1;
   border-radius: 50%;
-  background: linear-gradient(var(--wood-light), var(--wood-dark));
-  border: 1px solid rgba(0, 0, 0, 0.4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 4px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(var(--chrome-hi), var(--chrome-lo));
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* ── card-counting readout (Phase 4) ─────────────────────────────────────── */
+/* Always ONE line: nothing wraps, and every size and gap is tied to the screen
+   width (vw) so the readout shrinks on a narrow phone instead of breaking onto
+   a second row. The rem value in each clamp() is the full size, reached from
+   about 360px wide; the px value is the floor for very small screens. */
 .count-bar {
   position: relative;
   z-index: 2;
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: clamp(0.3rem, 3vw, 0.7rem);
+  min-width: 0;
   margin: 0.1rem 0.25rem 0;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid rgba(232, 198, 106, 0.3);
+  padding: 0.35rem clamp(0.4rem, 3vw, 0.7rem);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
   border-radius: 999px;
-  background: rgba(4, 50, 28, 0.55);
+  background: var(--bar-bg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.count-bar > * {
+  flex: 0 0 auto;
 }
 
 .count-system {
-  font-size: 0.62rem;
+  font-size: clamp(7.5px, 2.75vw, 0.62rem);
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -213,18 +258,18 @@ body {
 .count-stat {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.3rem;
+  gap: clamp(0.15rem, 1.3vw, 0.3rem);
 }
 
 .count-label {
-  font-size: 0.68rem;
+  font-size: clamp(8px, 3vw, 0.68rem);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.7;
 }
 
 .count-val {
-  font-size: 0.95rem;
+  font-size: clamp(11px, 4.2vw, 0.95rem);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -242,7 +287,7 @@ body {
 
 .count-decks {
   margin-left: auto;
-  font-size: 0.72rem;
+  font-size: clamp(8.5px, 3.2vw, 0.72rem);
   opacity: 0.6;
   font-variant-numeric: tabular-nums;
 }
@@ -324,9 +369,9 @@ body {
 }
 
 .btn.sim-opt.on {
-  background: var(--gold);
+  background: var(--accent);
   color: var(--ink);
-  border-color: var(--gold);
+  border-color: var(--accent);
 }
 
 .sim-run {
@@ -435,7 +480,7 @@ body {
 }
 
 .felt-brand-svg .brand-name {
-  fill: var(--gold);
+  fill: var(--accent);
   opacity: 0.5;
   font-size: 19px;
   font-weight: 700;
@@ -460,7 +505,7 @@ body {
   z-index: 1;
 }
 
-/* Controls and footer rest on top of the wood rail. */
+/* Controls and footer rest on top of the bottom band. */
 .controls {
   position: relative;
   z-index: 1;
@@ -479,7 +524,7 @@ body {
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: normal;
-  color: var(--gold);
+  color: var(--accent);
   opacity: 1;
 }
 
@@ -553,8 +598,8 @@ body {
 }
 
 .hand-block.active .hand {
-  filter: drop-shadow(0 0 5px rgba(232, 198, 106, 0.95))
-          drop-shadow(0 0 16px rgba(232, 198, 106, 0.6));
+  filter: drop-shadow(0 0 5px rgba(var(--accent-rgb), 0.95))
+          drop-shadow(0 0 16px rgba(var(--accent-rgb), 0.6));
 }
 
 .hand-meta {
@@ -581,7 +626,7 @@ body {
   padding: 0.12rem 0.6rem;
   border-radius: 999px;
   background: var(--felt-edge);
-  border: 2px solid var(--gold-dim);
+  border: 2px solid var(--accent-dim);
   color: var(--paper);
   font-weight: 800;
   font-size: 0.95rem;
@@ -590,8 +635,8 @@ body {
 }
 
 .hand-block.active .total-bubble {
-  border-color: var(--gold);
-  box-shadow: 0 0 8px rgba(232, 198, 106, 0.7), 0 2px 4px rgba(0, 0, 0, 0.35);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7), 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
 
@@ -680,9 +725,9 @@ body {
 }
 
 .btn.primary {
-  background: var(--gold);
+  background: var(--accent);
   color: var(--ink);
-  border-color: var(--gold);
+  border-color: var(--accent);
 }
 
 .btn.chip {
@@ -721,7 +766,7 @@ body {
   margin-top: 0.6rem;
   font-size: 0.75rem;
   background: rgba(120, 60, 0, 0.35);
-  border: 1px solid var(--gold);
+  border: 1px solid var(--accent);
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
 }
@@ -827,12 +872,12 @@ body {
 .result-amount {
   font-size: 2.1rem;
   font-weight: 800;
-  color: var(--gold);
+  color: var(--accent);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
 .result-overlay.won .result-text {
-  color: var(--gold);
+  color: var(--accent);
 }
 .result-overlay.lost .result-text {
   color: #fff;
@@ -920,9 +965,9 @@ body {
   width: 2.6rem;
   height: 2.6rem;
   font-size: 1.25rem;
-  background: linear-gradient(var(--wood-light), var(--wood-dark));
-  border: 1px solid rgba(0, 0, 0, 0.4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 6px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(var(--chrome-hi), var(--chrome-lo));
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 6px rgba(0, 0, 0, 0.4);
   z-index: 3;
 }
 
@@ -961,7 +1006,7 @@ body {
   align-self: center;
   width: min(94%, 360px);
   padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(232, 198, 106, 0.5);
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.45);
 }
@@ -972,7 +1017,7 @@ body {
 }
 
 .hint-move strong {
-  color: var(--gold);
+  color: var(--accent);
 }
 
 .hint-why {
@@ -993,7 +1038,7 @@ body {
   margin: 0.35rem 0.25rem 0;
   line-height: 1.35;
   padding: 0.4rem 0.7rem;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--accent);
   border-radius: 8px;
   background: rgba(120, 60, 0, 0.4);
   font-size: 0.8rem;
@@ -1001,7 +1046,7 @@ body {
 }
 
 .deviation-note strong {
-  color: var(--gold);
+  color: var(--accent);
 }
 
 /* ── settings dropdown panel ─────────────────────────────────────────────── */
@@ -1020,10 +1065,10 @@ body {
   max-width: calc(100% - 1rem);
   max-height: calc(100dvh - 4.5rem);
   overflow-y: auto;
-  background: linear-gradient(160deg, var(--wood-light), var(--wood-dark));
-  border: 1px solid rgba(0, 0, 0, 0.45);
+  background: linear-gradient(160deg, var(--chrome-hi), var(--chrome-lo));
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
   border-radius: 12px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   padding: 0.4rem 0;
 }
 
@@ -1033,7 +1078,7 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.09em;
-  color: #2a1a0a;
+  color: var(--ink);
 }
 
 .settings-section:not(:first-child) {
@@ -1058,7 +1103,7 @@ body {
   margin: 0 0 0.45rem;
   padding: 0 0.9rem;
   font-size: 0.75rem;
-  color: var(--gold);
+  color: var(--accent);
   opacity: 0.8;
 }
 
@@ -1078,9 +1123,9 @@ body {
 }
 
 .settings-toggle.on {
-  background: var(--gold-dim);
-  border-color: var(--gold);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 6px rgba(232, 198, 106, 0.3);
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 6px rgba(var(--accent-rgb), 0.3);
 }
 
 .settings-toggle:disabled {
@@ -1160,10 +1205,10 @@ body {
 }
 
 .seg-btn.on {
-  color: #2a1a0a;
-  background: var(--gold);
-  border-color: var(--gold);
-  box-shadow: 0 0 6px rgba(232, 198, 106, 0.4);
+  color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.4);
 }
 
 /* Bigger switches and dropdowns: comfortable 44px-tall tap targets. */
@@ -1208,12 +1253,12 @@ body {
 .topbar { gap: .4rem; flex-wrap: wrap; }
 .bankroll-group { min-width: 0; flex-wrap: wrap; }
 .settings-close { display: block; margin: .3rem .7rem .5rem auto; min-height: 40px; }
-.settings-section { color: var(--gold); }
+.settings-section { color: var(--accent); }
 button:focus-visible, select:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
 .game-notice, .pwa-status { font-size: .75rem; margin: .3rem .5rem; }
 .pwa-status:empty { display: none; }
 .pwa-status .btn { min-height: 32px; padding: .25rem .65rem; margin-left: .4rem; }
-progress { width: 100%; accent-color: var(--gold); }
+progress { width: 100%; accent-color: var(--accent); }
 /* Short screens: while the hint is open, drop the chip stack under the hand
    (the amount stays) to give the hint more room. */
 @media (max-height: 650px) {
@@ -1230,7 +1275,7 @@ progress { width: 100%; accent-color: var(--gold); }
   margin: .3rem .25rem;
   padding: .45rem .6rem;
   font-size: .85rem;
-  border: 1px solid var(--gold-dim);
+  border: 1px solid var(--accent-dim);
   border-radius: 10px;
   background: rgba(0, 0, 0, .35);
 }
@@ -1255,7 +1300,7 @@ progress { width: 100%; accent-color: var(--gold); }
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--gold);
+  color: var(--accent);
 }
 .train-reset {
   align-self: flex-start;
@@ -1365,7 +1410,7 @@ progress { width: 100%; accent-color: var(--gold); }
 .drill-feedback.ok { border-color: var(--win); }
 .drill-feedback.bad { border-color: var(--lose); }
 .drill-verdict { margin: 0; font-size: 0.95rem; }
-.drill-verdict strong { color: var(--gold); }
+.drill-verdict strong { color: var(--accent); }
 .drill-next { width: 100%; min-height: 52px; }
 .drill-side .sim-label { flex: none; }
 .train-scroll > .btn,
@@ -1391,7 +1436,37 @@ progress { width: 100%; accent-color: var(--gold); }
   font-size: 1.6rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--gold);
+  color: var(--accent);
 }
 .btn.quiz-check { flex: 1 1 auto; min-height: 52px; }
 .btn.quiz-continue { width: 100%; min-height: 52px; }
+
+/* Settings -> Appearance: segmented choices with a colour swatch over the name. */
+.seg-look .seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 58px;
+  padding: 0.35rem 0.2rem;
+  font-size: 0.8rem;
+}
+.seg-look .seg-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.swatch {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.sw-tableTheme-emerald { background: #1a7050; }
+.sw-tableTheme-midnight { background: #27375a; }
+.sw-tableTheme-noir { background: #14161a; border-color: #c9a961; }
+.sw-cardFace-classic { background: #fbf7ec; border-color: #c9a961; }
+.sw-cardFace-noir { background: #1b1e25; border-color: #c9a961; }
+.sw-cardBack-burgundy { background: #7a1f24; border-color: #fbf7ec; }
+.sw-cardBack-blue { background: #1f2a44; border-color: #fbf7ec; }

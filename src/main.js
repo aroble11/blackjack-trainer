@@ -7,6 +7,7 @@ import { mount } from './ui/controls.js';
 import { loadPersisted, savePersisted } from './persistence/persist.js';
 import { setMuted } from './assets/sound.js';
 import { setVibration } from './assets/haptics.js';
+import { applyAppearance } from './assets/theme.js';
 import { initWakeLock } from './ui/wake-lock.js';
 import { normalizeStats } from './teaching/stats.js';
 import { normalizeSettings, applySettingsToRules } from './persistence/settings.js';
@@ -37,6 +38,7 @@ async function start() {
   applySettingsToRules(settings, RULES);
   setMuted(settings.muted);
   setVibration(settings.vibration);
+  applyAppearance(settings);
   initWakeLock(settings.keepAwake);
 
   const game = createGame(RULES);

@@ -1,4 +1,5 @@
 import { Phase, rebuildShoe, resetBankroll, setBet } from '../engine/game.js';
+import { APPEARANCE_CHOICES } from '../assets/theme.js';
 
 /** Choices offered in Settings (a value from the config or an older save that
  * isn't listed is still accepted and shown alongside these). */
@@ -27,6 +28,10 @@ export function normalizeSettings(saved, rules, strategies) {
     countQuiz: bool('countQuiz', false),
     numberOfDecks: integer('numberOfDecks', rules.shoe.numberOfDecks, 1, 8),
     startingAmount, maxBet: integer('maxBet', rules.table.maxBet, 100, startingAmount),
+    // Appearance (table / card face / card back): an unknown or missing value
+    // falls back to the default look, the first choice in each list.
+    ...Object.fromEntries(Object.entries(APPEARANCE_CHOICES).map(
+      ([key, choices]) => [key, choices.includes(input[key]) ? input[key] : choices[0]])),
     strategy: strategies.some((s) => s.id === input.strategy) ? input.strategy : 'basic',
     tableRules: normalizeTableRules(input.tableRules, rules),
     teaching: normalizeTeaching(input.teaching, rules),

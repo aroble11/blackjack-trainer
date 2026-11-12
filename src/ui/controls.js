@@ -44,6 +44,7 @@ import { decisionCost, situationKey, insuranceOdds } from '../teaching/mistakes.
 import { emptyStats, recordDecision, recordRound, recordInsurance, recordDrill, recordQuiz } from '../teaching/stats.js';
 import { countFromShoe } from '../teaching/counting.js';
 import { newQuestion, gradeAnswer } from '../teaching/drill.js';
+import { APPEARANCE_CHOICES, applyAppearance } from '../assets/theme.js';
 import { applyPendingSettings, applyTeaching, RULE_CHOICES, QUIZ_EVERY } from '../persistence/settings.js';
 import { needsReshuffle, setRandomCutCard } from '../engine/shoe.js';
 import { formatMoney } from '../engine/money.js';
@@ -196,6 +197,17 @@ export function mount(root, game, options = {}) {
         } else if (el.dataset.value === 'doubleAfterSplit') {
           r.doubleAfterSplit = !r.doubleAfterSplit;
         }
+      }
+      if (persist) persist();
+      render(root, game, options);
+      return;
+    }
+    // Settings → Appearance: purely cosmetic, so it applies immediately.
+    if (action === 'setAppearance') {
+      const [key, value] = String(el.dataset.value).split('=');
+      if (settings && APPEARANCE_CHOICES[key]?.includes(value)) {
+        settings[key] = value;
+        applyAppearance(settings);
       }
       if (persist) persist();
       render(root, game, options);
