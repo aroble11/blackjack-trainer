@@ -54,7 +54,7 @@ describe('true count', () => {
   });
 });
 
-describe('only Hi-Lo is implemented', () => {
+describe('unimplemented systems', () => {
   it('reports support and quietly falls back for others', () => {
     expect(isSupportedSystem('hi-lo')).toBe(true);
     expect(isSupportedSystem('ko')).toBe(false);

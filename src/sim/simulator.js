@@ -11,7 +11,9 @@
  * stats, ready for charting.
  *
  * No card-counting bet variation here — Phase 5 is about betting systems on top
- * of flat basic-strategy play (per the spec).
+ * of flat basic-strategy play (per the spec). The one count-aware option is the
+ * `play: 'kevin'` policy, which swaps in Kevin's hard-total rules (kevin.js) so
+ * his whole strategy can be measured rather than argued about.
  */
 
 import {
@@ -38,6 +40,8 @@ import { bestAction } from '../teaching/advisor.js';
 import { handValue, isPair } from '../engine/hand.js';
 import { cardValue } from '../engine/cards.js';
 import { createSystem } from './betting-systems.js';
+import { kevinAction } from '../teaching/kevin.js';
+import { runningCount } from '../teaching/counting.js';
 import { mulberry32 } from './rng.js';
 
 /**
@@ -101,14 +105,21 @@ function applyAction(game, action) {
 }
 
 /** Play one round to completion. The bet must already be set and canDeal true. */
-function playRound(game, decide) {
+function playRound(game, decide, play) {
   deal(game);
-  if (game.phase === Phase.Insurance) declineInsurance(game); // basic strategy never insures
+  if (game.phase === Phase.Insurance) declineInsurance(game); // neither policy ever insures
   let guard = 0;
   while (game.phase === Phase.PlayerTurn) {
     const hand = activeHand(game);
-    const evs = decide(hand.cards, game.dealerCards[0], decisionContext(game));
-    applyAction(game, bestLegalAction(game, evs));
+    const upcard = game.dealerCards[0];
+    const evs = decide(hand.cards, upcard, decisionContext(game));
+    let action = bestLegalAction(game, evs);
+    // Kevin's plays: his hard-total rules, read off his own running count of the
+    // cards seen so far; everything else stays the computed basic-strategy move.
+    if (play === 'kevin') {
+      action = kevinAction(hand.cards, upcard, action, runningCount(game.shoe.seenCards ?? [], 'kevin')).action;
+    }
+    applyAction(game, action);
     if (++guard > 200) throw new Error('Simulator: runaway hand loop'); // safety net
   }
 }
@@ -117,10 +128,10 @@ function playRound(game, decide) {
  * One session: up to `handsPerSession` hands from the starting bankroll, ending
  * early on ruin. Returns the net profit/loss and whether the session busted.
  */
-export function runSession(rules, systemName, { handsPerSession = 100, rng = Math.random, decider } = {}) {
+export function runSession(rules, systemName, { handsPerSession = 100, rng = Math.random, decider, play = 'basic', systemOptions } = {}) {
   const decide = decider || makeDecider(rules);
   const game = createGame(rules, { rng });
-  const system = createSystem(systemName, rules);
+  const system = createSystem(systemName, rules, systemOptions);
   const startCents = game.bankrollCents;
   let handsPlayed = 0;
   let ruined = false;
@@ -133,12 +144,12 @@ export function runSession(rules, systemName, { handsPerSession = 100, rng = Mat
       break;
     }
     const before = game.bankrollCents;
-    playRound(game, decide);
+    playRound(game, decide, play);
     if (game.roundVoided) {
       if (++voidedRounds > 100) throw new Error('Too many voided rounds; check the shoe rules.');
       continue; // refund/rebuild is in the engine; only completed hands count
     }
-    system.settle(game.bankrollCents - before);
+    system.settle(game.bankrollCents - before, game.bankrollCents);
     nextRound(game);
     handsPlayed++;
   }
@@ -156,28 +167,36 @@ export function runSession(rules, systemName, { handsPerSession = 100, rng = Mat
  * Run a whole simulation: `sessions` independent sessions of one betting system.
  * @returns summary stats + the raw per-session results, for charting.
  */
-export function runSimulation(rules, { system = 'martingale', sessions = 2000, handsPerSession = 100, seed } = {}) {
-  const batches = runSimulationBatches(rules, { system, sessions, handsPerSession, seed });
+export function runSimulation(rules, options = {}) {
+  const batches = runSimulationBatches(rules, options);
   let step;
   do { step = batches.next(); } while (!step.done);
   return step.value;
 }
 
-/** One generator serves workers and deterministic tests; progress is actual sessions. */
-export function* runSimulationBatches(inputRules, { system = 'martingale', sessions = 2000, handsPerSession = 100, seed } = {}) {
+/**
+ * One generator serves workers and deterministic tests; progress is actual sessions.
+ * `play` picks who plays the hands ('basic' = the computed advisor, 'kevin' =
+ * Kevin's hard-total rules on top of it); `kevinRatio` is the cash-to-bet ratio
+ * for Kevin's ladder.
+ */
+export function* runSimulationBatches(inputRules, { system = 'martingale', sessions = 2000, handsPerSession = 100, seed, play = 'basic', kevinRatio } = {}) {
   if (!Number.isInteger(sessions) || sessions < 1 || sessions > 5000 ||
       !Number.isInteger(handsPerSession) || handsPerSession < 1 || handsPerSession > 1000) {
     throw new Error('Invalid simulation size.');
   }
+  if (play !== 'basic' && play !== 'kevin') throw new Error(`Unknown play policy: ${play}`);
+  if (kevinRatio != null && !(Number.isFinite(kevinRatio) && kevinRatio >= 1)) throw new Error('Invalid cash-to-bet ratio.');
   const rules = structuredClone(inputRules);
   const decider = makeDecider(rules);
   const rng = seed != null ? mulberry32(seed) : Math.random;
+  const systemOptions = system === 'kevin' && kevinRatio != null ? { ratio: kevinRatio } : undefined;
   const results = [];
   for (let s = 0; s < sessions; s++) {
-    results.push(runSession(rules, system, { handsPerSession, rng, decider }));
+    results.push(runSession(rules, system, { handsPerSession, rng, decider, play, systemOptions }));
     if ((s + 1) % 10 === 0 || s + 1 === sessions) yield s + 1;
   }
-  return summarize(results, { system, sessions, handsPerSession, rules });
+  return summarize(results, { system, sessions, handsPerSession, play, rules });
 }
 
 function summarize(results, meta) {

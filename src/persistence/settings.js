@@ -1,5 +1,6 @@
 import { Phase, rebuildShoe, resetBankroll, setBet } from '../engine/game.js';
 import { APPEARANCE_CHOICES } from '../assets/theme.js';
+import { isSupportedSystem } from '../teaching/counting.js';
 
 /** Choices offered in Settings (a value from the config or an older save that
  * isn't listed is still accepted and shown alongside these). */
@@ -33,6 +34,10 @@ export function normalizeSettings(saved, rules, strategies) {
     ...Object.fromEntries(Object.entries(APPEARANCE_CHOICES).map(
       ([key, choices]) => [key, choices.includes(input[key]) ? input[key] : choices[0]])),
     strategy: strategies.some((s) => s.id === input.strategy) ? input.strategy : 'basic',
+    // Which count the readout/quiz uses; an unknown value falls back to the
+    // config's system, or Hi-Lo when that one isn't implemented either.
+    countingSystem: isSupportedSystem(input.countingSystem) ? input.countingSystem
+      : isSupportedSystem(rules.teaching?.countingSystem) ? rules.teaching.countingSystem : 'hi-lo',
     tableRules: normalizeTableRules(input.tableRules, rules),
     teaching: normalizeTeaching(input.teaching, rules),
   };
@@ -118,6 +123,13 @@ export function applySettingsToRules(settings, rules) {
   rules.table.maxBet = settings.maxBet;
   applyTableRules(settings.tableRules, rules);
   applyTeaching(settings.teaching, rules);
+  applyCountingSystem(settings.countingSystem, rules);
+}
+
+/** Display-only, so it applies immediately. A config 'none' (counting off) is left alone. */
+export function applyCountingSystem(system, rules) {
+  if (!isSupportedSystem(system) || !rules.teaching || rules.teaching.countingSystem === 'none') return;
+  rules.teaching = { ...rules.teaching, countingSystem: system };
 }
 
 /**

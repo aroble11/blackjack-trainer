@@ -145,7 +145,8 @@ export const RULES = {
     showCardCounting: true,
 
     // Which counting system the readout uses.
-    // 'none' | 'hi-lo' | 'ko' | 'hi-opt-i'   ('hi-lo' is the standard starting point)
+    // 'none' | 'hi-lo' | 'kevin'   ('hi-lo' is the standard starting point;
+    // 'kevin' is Kevin's own count — also selectable in Settings → Display)
     countingSystem: 'hi-lo',
 
     // Also show the "true count" (running count adjusted for decks remaining).

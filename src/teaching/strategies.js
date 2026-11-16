@@ -21,6 +21,7 @@ import { cardValue, isAce } from '../engine/cards.js';
 import { bestAction } from './advisor.js';
 import { doubleAllowedForTotal } from './ev.js';
 import { USER_STRATEGIES } from '../../config/user-strategies.config.js';
+import { KEVIN_ID, KEVIN_LABEL, kevinAction, kevinNote } from './kevin.js';
 
 const BASIC = { id: 'basic', label: 'Basic strategy' };
 
@@ -62,6 +63,7 @@ function entryError(entry, seenIds) {
   if (!entry || typeof entry !== 'object') return 'not an object';
   if (typeof entry.id !== 'string' || !entry.id) return 'missing id';
   if (entry.id === 'basic') return "id 'basic' is reserved for the computed strategy";
+  if (entry.id === KEVIN_ID) return `id '${KEVIN_ID}' is reserved for the built-in Kevin's strategy`;
   if (seenIds.has(entry.id)) return `duplicate id '${entry.id}'`;
   if (typeof entry.label !== 'string' || !entry.label) return 'missing label';
   if (entry.note != null && typeof entry.note !== 'string') return 'note must be a string';
@@ -94,7 +96,23 @@ const userStrategies = validateUserStrategies(USER_STRATEGIES);
 
 /** Every selectable strategy, the computed basic strategy first. */
 export function listStrategies() {
-  return [BASIC, ...userStrategies.map(({ id, label }) => ({ id, label }))];
+  return [BASIC, { id: KEVIN_ID, label: KEVIN_LABEL }, ...userStrategies.map(({ id, label }) => ({ id, label }))];
+}
+
+/**
+ * Kevin's strategy: count-dependent, so it is code (kevin.js) rather than a
+ * chart. Hands his notes don't cover (soft hands, doubles, splits, surrender)
+ * come back as a flagged fallback to the computed basic strategy, exactly like
+ * an uncovered chart cell. `context.kevinCount` is his running count (0 if absent).
+ */
+function recommendKevin(cards, upcard, rules, context) {
+  const basic = bestAction(cards, upcard, rules, context);
+  const running = context.kevinCount ?? 0;
+  const { action, rule } = kevinAction(cards, upcard, basic.action, running);
+  const meta = { strategyId: KEVIN_ID, label: KEVIN_LABEL, isUserDefined: true };
+  if (rule === 'basic') return { ...basic, ...meta, fallback: true };
+  const { total, soft } = handValue(cards);
+  return { action, total, soft, ...meta, note: kevinNote(rule, running), fallback: false };
 }
 
 // ── the chart interpreter ────────────────────────────────────────────────────
@@ -166,6 +184,7 @@ export function chartAction(strategy, cards, upcard, rules, context = {}) {
  * marks the latter so the hint panel can say so).
  */
 export function recommend(strategyId, cards, upcard, rules, context = {}) {
+  if (strategyId === KEVIN_ID) return recommendKevin(cards, upcard, rules, context);
   const strategy = userStrategies.find((s) => s.id === strategyId);
   if (!strategy) {
     return {

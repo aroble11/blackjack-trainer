@@ -54,11 +54,12 @@ export function validateRules(rules) {
   if (
     teaching.countingSystem &&
     teaching.countingSystem !== 'none' &&
-    teaching.countingSystem !== 'hi-lo'
+    teaching.countingSystem !== 'hi-lo' &&
+    teaching.countingSystem !== 'kevin'
   ) {
     warnings.push(
-      `teaching.countingSystem='${teaching.countingSystem}': only Hi-Lo is ` +
-        'implemented; the counting readout will use Hi-Lo instead.'
+      `teaching.countingSystem='${teaching.countingSystem}': only Hi-Lo and ` +
+        "Kevin's count are implemented; the counting readout will use Hi-Lo instead."
     );
   }
 

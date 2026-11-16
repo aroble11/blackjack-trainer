@@ -63,4 +63,24 @@ export const USER_STRATEGIES = [
   },
 ];
 
+/**
+ * KEVIN'S STRATEGY — the numbers behind the built-in "Kevin's strategy" hint
+ * mode, "Kevin's count" readout and "Kevin's ladder" betting system (written up
+ * in KEVIN-STRATEGY-HANDOFF.md). It is Kevin's own way of playing, NOT an
+ * optimal strategy: it sits alongside the computed basic strategy and never
+ * replaces it. The logic lives in src/teaching/kevin.js and
+ * src/sim/betting-systems.js; only the tunable numbers are here.
+ */
+export const KEVIN_STRATEGY = {
+  // Raw running-count cutoff: −12 or less = "hot" deck (more high cards left),
+  // +12 or more = "cold" (more low cards left). Flat, whatever the deck count.
+  countCutoff: 12,
+
+  // Starting cash ÷ starting bet. Kevin gave three examples; the first is the default.
+  cashToBetRatios: [20, 10, 5],
+
+  // The "safety bet" (ladder step 2) is the starting bet plus this many dollars.
+  safetyStep: 5,
+};
+
 export default USER_STRATEGIES;

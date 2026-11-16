@@ -25,9 +25,11 @@ import {
 } from '../engine/game.js';
 import { recommend, listStrategies } from '../teaching/strategies.js';
 import { explainAction } from '../teaching/explain.js';
-import { countFromShoe } from '../teaching/counting.js';
+import { countFromShoe, runningCount, COUNT_SYSTEMS } from '../teaching/counting.js';
+import { deckState } from '../teaching/kevin.js';
+import { KEVIN_STRATEGY } from '../../config/user-strategies.config.js';
 import { buildHistogram } from '../sim/histogram.js';
-import { BETTING_SYSTEMS } from '../sim/betting-systems.js';
+import { BETTING_SYSTEMS, KEVIN_RATIOS, kevinLadderSteps } from '../sim/betting-systems.js';
 import { stagedView } from './dealer-reveal.js';
 import { formatCostPerDollar, insuranceOdds } from '../teaching/mistakes.js';
 import { DECK_CHOICES, AMOUNT_CHOICES, choicesWith, settingsPending, QUIZ_EVERY } from '../persistence/settings.js';
@@ -327,6 +329,7 @@ function renderSettingsPanel(g, options) {
   const cutCard = options.settings?.randomCutCard ?? false;
   const strategy = options.settings?.strategy ?? 'basic';
   const t = g.rules.teaching || {};
+  const countSystem = countSystemOf(t);
   const countingActive = t.showCardCounting && t.countingSystem !== 'none' && !g.rules.shoe.continuousShuffle;
   const shoeDepletes = !g.rules.shoe.continuousShuffle;
   return `<div class="settings-panel" role="dialog" aria-modal="true" aria-label="Settings">
@@ -388,6 +391,17 @@ function renderSettingsPanel(g, options) {
         </button>
       </div>
       <div class="settings-row">
+        <span class="settings-label">Counting system</span>
+        <select class="settings-select" data-action="selectCountSystem" aria-label="Counting system"${
+          countingActive ? '' : ' disabled'
+        }>
+          ${Object.entries(COUNT_SYSTEMS)
+            .map(([id, s]) => `<option value="${id}"${id === countSystem ? ' selected' : ''}>${s.label}</option>`)
+            .join('')}
+        </select>
+      </div>
+      ${countSystem === 'kevin' ? `<p class="settings-example">${COUNT_SYSTEMS.kevin.tags} Reversed from Hi-Lo: a low count is good. −${KEVIN_STRATEGY.countCutoff} or less is a hot deck, +${KEVIN_STRATEGY.countCutoff} or more is cold.</p>` : ''}
+      <div class="settings-row">
         <span class="settings-label">Alternate soft value</span>
         <button class="settings-toggle${on ? ' on' : ''}" data-action="toggleSoftDisplay" aria-label="Alternate soft value"
                 role="switch" aria-checked="${on}">
@@ -403,7 +417,7 @@ function renderSettingsPanel(g, options) {
       ${teachingToggle('showBasicStrategyHints', 'Strategy hints', t)}
       ${teachingToggle('explainHints', 'Explain the hint', t, t.showBasicStrategyHints)}
       ${teachingToggle('warnOnStrategyDeviation', 'Flag mistakes', t)}
-      ${teachingToggle('showTrueCount', 'Show true count', t, countingActive && showCount)}
+      ${teachingToggle('showTrueCount', 'Show true count', t, countingActive && showCount && countSystem !== 'kevin')}
       ${switchRow('toggleCountQuiz', 'countQuiz', 'Count quiz', !!options.settings?.countQuiz && countingActive, countingActive)}
       <p class="settings-example">Hides the count and asks you for the running count every ${QUIZ_EVERY} hands.</p>
       <div class="settings-row">
@@ -416,6 +430,7 @@ function renderSettingsPanel(g, options) {
             .join('')}
         </select>
       </div>
+      ${strategy === 'kevin' ? `<p class="settings-example">Kevin's own rules for hard 12–16, read off Kevin's count. Not an optimal strategy — hints and mistake flags follow it instead of basic strategy.</p>` : ''}
       ${options.pwa ? '<div class="settings-section">App</div><div class="settings-row"><button class="btn" data-action="checkUpdate">Check for updates</button></div>' : ''}
     </div>`;
 }
@@ -466,7 +481,10 @@ function renderHintPanel(g, options) {
   if (!teaching.showBasicStrategyHints || !options.ui?.hintShown) return '';
   const hand = activeHand(g);
   if (!hand || !g.dealerCards[0]) return '';
-  const rec = recommend(options.settings?.strategy ?? 'basic', hand.cards, g.dealerCards[0], g.rules, decisionContext(g));
+  const rec = recommend(options.settings?.strategy ?? 'basic', hand.cards, g.dealerCards[0], g.rules, {
+    ...decisionContext(g),
+    kevinCount: runningCount(g.shoe.seenCards ?? [], 'kevin'), // Kevin's strategy reads his own count
+  });
   // A chart that doesn't cover this hand falls back to computed basic strategy,
   // and the panel says so — never pass off a fallback as the user's chart.
   const showComputed = !rec.isUserDefined || rec.fallback;
@@ -657,12 +675,12 @@ function renderResultOverlay(g) {
 }
 
 /** The count-quiz question / answer, shown in the middle of the felt. */
-function renderQuizPanel(quiz) {
+function renderQuizPanel(quiz, system) {
   const body = quiz.result
     ? quiz.result.right
       ? `<p class="hint-move">Correct! The running count is <strong>${fmtRunning(quiz.answer)}</strong>.</p>`
       : `<p class="hint-move">It's <strong>${fmtRunning(quiz.answer)}</strong> — you said ${fmtRunning(quiz.guess)}.</p>
-         <p class="hint-why">Hi-Lo: 2–6 count +1, 7–9 count 0, tens and aces −1. The hole card only counts once it's turned over.</p>`
+         <p class="hint-why">${COUNT_SYSTEMS[system].tags} The hole card only counts once it's turned over.</p>`
     : `<p class="hint-move">Count check: what's the <strong>running count</strong>?</p>
        <p class="hint-why">Every card seen since the last shuffle, including the dealer's.</p>`;
   return `<div class="hint-panel quiz-panel" role="status">${body}</div>`;
@@ -718,6 +736,8 @@ function feltBranding(rules) {
 
 // ── card-counting readout (Phase 4) ─────────────────────────────────────────
 const signClass = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero');
+/** The counting system in play, falling back to Hi-Lo for anything unimplemented. */
+const countSystemOf = (teaching) => (Object.hasOwn(COUNT_SYSTEMS, teaching?.countingSystem) ? teaching.countingSystem : 'hi-lo');
 const fmtRunning = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 function fmtTrue(n) {
   const r = Math.round(n * 10) / 10; // round first so −0.04 shows "0.0", not "−0.0"
@@ -736,25 +756,36 @@ function renderCount(g, options) {
   if (!t.showCardCounting || t.countingSystem === 'none' || g.rules.shoe.continuousShuffle || !showCount) {
     return '';
   }
-  const { running, trueCount, decksRemaining } = countFromShoe(g.shoe, t.countingSystem);
+  const system = countSystemOf(t);
+  const label = system === 'kevin' ? 'Kevin' : COUNT_SYSTEMS[system].label;
+  const { running, trueCount, decksRemaining } = countFromShoe(g.shoe, system);
   if (options.settings?.countQuiz) {
     return `<div class="count-bar" role="status" aria-label="Card counting readout">
-        <span class="count-system">Hi-Lo</span>
+        <span class="count-system">${label}</span>
         <span class="count-stat"><span class="count-label">Count hidden — quiz on</span></span>
         <span class="count-decks">${decksRemaining.toFixed(1)} decks</span>
       </div>`;
   }
-  const truePart = t.showTrueCount
-    ? `<span class="count-stat"><span class="count-label">True</span><span class="count-val ${signClass(
-        Math.round(trueCount * 10)
-      )}">${fmtTrue(trueCount)}</span></span>`
-    : '';
+  // Kevin's count is judged on the raw running count (hot / normal / cold), has
+  // no true count, and is reversed from Hi-Lo — so it is coloured by deck state,
+  // not by sign: a negative count is the good one.
+  const state = deckState(running);
+  const stateClass = { hot: 'pos', cold: 'neg', normal: 'zero' }[state];
+  const secondPart = system === 'kevin'
+    ? `<span class="count-stat"><span class="count-label">Deck</span><span class="count-val ${stateClass}">${
+        { hot: 'Hot', cold: 'Cold', normal: 'Normal' }[state]
+      }</span></span>`
+    : t.showTrueCount
+      ? `<span class="count-stat"><span class="count-label">True</span><span class="count-val ${signClass(
+          Math.round(trueCount * 10)
+        )}">${fmtTrue(trueCount)}</span></span>`
+      : '';
   return `<div class="count-bar" role="status" aria-label="Card counting readout">
-      <span class="count-system">Hi-Lo</span>
-      <span class="count-stat"><span class="count-label">Running</span><span class="count-val ${signClass(
-        running
-      )}">${fmtRunning(running)}</span></span>
-      ${truePart}
+      <span class="count-system">${label}</span>
+      <span class="count-stat"><span class="count-label">Running</span><span class="count-val ${
+        system === 'kevin' ? stateClass : signClass(running)
+      }">${fmtRunning(running)}</span></span>
+      ${secondPart}
       <span class="count-decks">${decksRemaining.toFixed(1)} decks</span>
     </div>`;
 }
@@ -905,7 +936,7 @@ function renderSimResult(r) {
       ${stat('Worst', fmtMoneySigned(r.worstCents), 'neg')}
     </div>
     ${histogramSvg(r)}
-    <p class="sim-caption">${BETTING_SYSTEMS[r.system].label}: ${r.count.toLocaleString()} sessions, up to ${r.handsPerSession} completed hands each, from ${formatMoney(rules.table.startingBankroll * 100)}. ${pct(r.pctUp)} finished ahead, ${pct(r.pctDown)} behind. Bars left of the $0 line are losing sessions.</p>`;
+    <p class="sim-caption">${BETTING_SYSTEMS[r.system].label}, hands played by ${r.play === 'kevin' ? "Kevin's rules" : 'basic strategy'}: ${r.count.toLocaleString()} sessions, up to ${r.handsPerSession} completed hands each, from ${formatMoney(rules.table.startingBankroll * 100)}. ${pct(r.pctUp)} finished ahead, ${pct(r.pctDown)} behind. Bars left of the $0 line are losing sessions.</p>`;
 }
 
 function renderSimulator(g, options) {
@@ -913,6 +944,28 @@ function renderSimulator(g, options) {
   const opt = (action, value, current, label) =>
     `<button class="btn sim-opt ${value == current ? 'on' : ''}" data-action="${action}" data-value="${value}">${label}</button>`;
   const systems = Object.entries(BETTING_SYSTEMS).map(([key, s]) => opt('simSystem', key, sim.system, s.label));
+  const play = sim.play ?? 'basic';
+  const ratio = sim.ratio ?? KEVIN_RATIOS[0];
+  // Kevin's ladder: show the ratio choice and the opening ladder it produces
+  // for the table in play, so the numbers being simulated are on screen.
+  let kevinRows = '';
+  if (sim.system === 'kevin') {
+    const cashCents = Math.round(g.rules.table.startingBankroll * 100);
+    const ladder = kevinLadderSteps({
+      cashCents,
+      startCashCents: cashCents,
+      baseBetCents: Math.round(g.rules.table.minBet * 100),
+      tableMaxCents: Math.round(g.rules.table.maxBet * 100),
+      ratio,
+    });
+    kevinRows = `<div class="sim-row"><span class="sim-label">Cash ÷ bet</span>${KEVIN_RATIOS.map((v) => opt('simRatio', v, ratio, `${v}×`)).join('')}</div>
+          <p class="sim-caption">From ${formatMoney(cashCents)}: starting bet ${formatMoney(ladder[0])}, ladder ${ladder
+            .map((c) => formatMoney(c))
+            .join(' → ')}. One step up after each loss, back to the start after a win; the starting bet doubles each time the cash doubles. A loss-chasing progression — it does not change the house edge.</p>`;
+  }
+  const playNote = play === 'kevin'
+    ? `<p class="sim-caption">Kevin's rules: stand on 12+ against a dealer 2–6; hit 12–16 against 7 or higher unless his count is −${KEVIN_STRATEGY.countCutoff} or less; hit 12 against 2–3 at +${KEVIN_STRATEGY.countCutoff} or more. Soft hands, doubles, splits and surrender follow basic strategy.</p>`
+    : '';
   const body = sim.running
     ? `<div class="sim-status" role="status">Completed ${sim.progress ?? 0} of ${sim.sessions} sessions…</div>
       <progress max="${sim.sessions}" value="${sim.progress ?? 0}" aria-label="Simulation progress"></progress>
@@ -931,6 +984,9 @@ function renderSimulator(g, options) {
       <div class="sim-scroll">
         <div class="sim-controls">
           <div class="sim-row"><span class="sim-label">System</span>${systems.join('')}</div>
+          ${kevinRows}
+          <div class="sim-row"><span class="sim-label">Hands by</span>${opt('simPlay', 'basic', play, 'Basic strategy')}${opt('simPlay', 'kevin', play, "Kevin's rules")}</div>
+          ${playNote}
           <div class="sim-row"><span class="sim-label">Sessions</span>${[1000, 2000, 5000].map((v) => opt('simSessions', v, sim.sessions, v.toLocaleString())).join('')}</div>
           <div class="sim-row"><span class="sim-label">Hands each</span>${[50, 100, 200].map((v) => opt('simHands', v, sim.hands, v)).join('')}</div>
           <button class="btn primary sim-run" data-action="runSim"${sim.running ? ' disabled' : ''}>Run simulation</button>
@@ -1000,7 +1056,7 @@ function renderContent(root, g, options = {}) {
           options.ui?.reshuffling
             ? renderReshuffleOverlay(options.ui?.reshuffleMessage)
             : options.ui?.quiz
-              ? renderQuizPanel(options.ui.quiz)
+              ? renderQuizPanel(options.ui.quiz, countSystemOf(g.rules.teaching))
               : g.phase === Phase.RoundOver
               ? renderResultOverlay(g)
               : // The hint takes the branding's place between the hands, so

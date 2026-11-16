@@ -42,10 +42,11 @@ import {
 import { recommend } from '../teaching/strategies.js';
 import { decisionCost, situationKey, insuranceOdds } from '../teaching/mistakes.js';
 import { emptyStats, recordDecision, recordRound, recordInsurance, recordDrill, recordQuiz } from '../teaching/stats.js';
-import { countFromShoe } from '../teaching/counting.js';
+import { countFromShoe, runningCount, isSupportedSystem } from '../teaching/counting.js';
+import { KEVIN_RATIOS } from '../sim/betting-systems.js';
 import { newQuestion, gradeAnswer } from '../teaching/drill.js';
 import { APPEARANCE_CHOICES, applyAppearance } from '../assets/theme.js';
-import { applyPendingSettings, applyTeaching, RULE_CHOICES, QUIZ_EVERY } from '../persistence/settings.js';
+import { applyPendingSettings, applyTeaching, applyCountingSystem, RULE_CHOICES, QUIZ_EVERY } from '../persistence/settings.js';
 import { needsReshuffle, setRandomCutCard } from '../engine/shoe.js';
 import { formatMoney } from '../engine/money.js';
 import { needsReveal } from './dealer-reveal.js';
@@ -64,7 +65,7 @@ export function mount(root, game, options = {}) {
     settingsShown: false,
     reshuffling: false,
     reshuffleMessage: 'RESHUFFLE', // overlay text for the on-close restart pause
-    sim: { system: 'martingale', sessions: 2000, hands: 100, result: null, running: false },
+    sim: { system: 'martingale', play: 'basic', ratio: KEVIN_RATIOS[0], sessions: 2000, hands: 100, result: null, running: false },
   });
 
   let worker = null;
@@ -306,10 +307,11 @@ export function mount(root, game, options = {}) {
     // ── betting simulator (UI-only state; never touches the live game) ────────
     if (action === 'openSim') { ui.view = 'sim'; render(root, game, options); return; }
     if (action === 'closeSim') { stopSimulation(); ui.view = 'table'; render(root, game, options); return; }
-    if (['simSystem', 'simSessions', 'simHands'].includes(action)) {
+    if (['simSystem', 'simPlay', 'simRatio', 'simSessions', 'simHands'].includes(action)) {
       stopSimulation();
-      ui.sim[{ simSystem: 'system', simSessions: 'sessions', simHands: 'hands' }[action]] =
-        action === 'simSystem' ? el.dataset.value : Number(el.dataset.value);
+      const text = action === 'simSystem' || action === 'simPlay';
+      ui.sim[{ simSystem: 'system', simPlay: 'play', simRatio: 'ratio', simSessions: 'sessions', simHands: 'hands' }[action]] =
+        text ? el.dataset.value : Number(el.dataset.value);
       ui.sim.result = null;
       ui.sim.error = null;
       render(root, game, options);
@@ -341,6 +343,7 @@ export function mount(root, game, options = {}) {
         };
         current.postMessage({ rules: structuredClone(game.rules), options: {
           system: ui.sim.system, sessions: ui.sim.sessions, handsPerSession: ui.sim.hands,
+          play: ui.sim.play ?? 'basic', kevinRatio: ui.sim.ratio ?? KEVIN_RATIOS[0],
         } });
       } catch {
         stopSimulation();
@@ -373,7 +376,7 @@ export function mount(root, game, options = {}) {
       ui.quizHands = 0;
     } else if ((action === 'next' || action === 'rebet') && quizDue(game, settings, ui)) {
       // Pause before leaving the finished round to ask for the running count.
-      ui.quiz = { guess: 0, answer: countFromShoe(game.shoe).running, pending: action, result: null };
+      ui.quiz = { guess: 0, answer: countFromShoe(game.shoe, game.rules.teaching?.countingSystem).running, pending: action, result: null };
       ui.hintShown = false;
       render(root, game, options);
       return;
@@ -497,6 +500,11 @@ export function mount(root, game, options = {}) {
     const action = el.dataset.action;
     if (action === 'selectStrategy') {
       settings.strategy = el.value;
+    } else if (action === 'selectCountSystem') {
+      if (!isSupportedSystem(el.value)) return;
+      settings.countingSystem = el.value;
+      applyCountingSystem(el.value, game.rules);
+      ui.quizHands = 0;
     } else if (action === 'selectMaxBet') {
       // Clamp only pending bets; committed stakes are preserved.
       settings.maxBet = clamp(Number(el.value) || settings.maxBet, 100, settings.startingAmount);
@@ -542,7 +550,8 @@ function gradeDecision(game, action, settings) {
   const hand = activeHand(game);
   const upcard = game.dealerCards[0];
   if (!hand || !upcard) return null;
-  const context = decisionContext(game);
+  // kevinCount: Kevin's strategy reads his own running count of the cards seen.
+  const context = { ...decisionContext(game), kevinCount: runningCount(game.shoe.seenCards ?? [], 'kevin') };
   // Grading follows whichever strategy the user selected in Settings.
   const rec = recommend(settings?.strategy ?? 'basic', hand.cards, upcard, game.rules, context);
   const correct = rec.action === action;

@@ -70,7 +70,7 @@ them**, rather than silently mis-playing:
 | `shoe.continuousShuffle` | falls back to penetration-based reshuffle |
 | `dealer.peeksForBlackjack: false` (European) | falls back to US peek |
 | `player.resplitAces`, `player.hitSplitAces` | split aces always get one card |
-| `teaching.countingSystem` ≠ `'hi-lo'` | the count readout falls back to Hi-Lo |
+| `teaching.countingSystem` other than `'hi-lo'` / `'kevin'` | the count readout falls back to Hi-Lo |
 
 The **bankroll and mute setting persist** across sessions via IndexedDB (an
 interrupted hand is voided, not charged, on reload). Use the topbar **↺** to reset
@@ -174,16 +174,48 @@ the table — accumulating across rounds until the shoe reshuffles.
 Hi-Lo tags are **2–6 → +1, 7–9 → 0, 10–A → −1**; the value shows green when the count
 favors the player and red when it favors the house. Toggle it via
 `teaching.showCardCounting` (and `teaching.showTrueCount`) in the config; it's hidden
-when `shoe.continuousShuffle` is on. Only Hi-Lo is implemented — the startup
-capability guard warns if another `teaching.countingSystem` is configured and falls
-back to Hi-Lo.
+when `shoe.continuousShuffle` is on. **Settings → Display → Counting system** switches
+between Hi-Lo and Kevin's count (below); the startup capability guard warns if any
+other `teaching.countingSystem` is configured and falls back to Hi-Lo.
+
+## Kevin's strategy
+
+A friend's own way of playing, written up in
+[KEVIN-STRATEGY-HANDOFF.md](KEVIN-STRATEGY-HANDOFF.md) and built in as three separate,
+clearly labelled options. **It is not an optimal strategy and never replaces the
+computed advisor** — it sits beside it so it can be practised and measured. Its
+numbers (the ±12 cutoff, the cash-to-bet ratios, the $5 safety step) live in
+`KEVIN_STRATEGY` in [config/user-strategies.config.js](config/user-strategies.config.js).
+
+- **Kevin's count** (Settings → Display → Counting system). 9/10/J/Q/K → +1, 6–8 → 0,
+  A–5 → −1 — reversed from Hi-Lo, so a *low* count is the good one. The readout shows
+  the running count and a deck state instead of a true count: **Hot** at −12 or less,
+  **Cold** at +12 or more. The count quiz follows whichever system is selected.
+- **Kevin's strategy** (Settings → Teaching → Hint strategy). Stand on hard 17+, hit
+  11 or less, stand on 12–16 against a dealer 2–6, hit 12–16 against 7 or higher —
+  except stand when his count is −12 or less, and hit 12 against a 2 or 3 at +12 or
+  more. Soft hands, doubles, splits and surrender fall back to the computed basic
+  strategy, and the hint says so. It always reads Kevin's count, whichever readout is
+  on screen.
+- **Kevin's ladder** (Betting simulator → System). Starting bet = starting cash ÷ 20,
+  10 or 5; after each loss move one step along *S, S + $5, 2S, 4S, 8S…* (as many steps
+  as the cash covers), repeat the bet on a push, return to the start on a win. The
+  starting bet doubles each time cash on hand doubles and drops back as it falls.
+  Pair it with **Hands by → Kevin's rules** to simulate the whole strategy. To match
+  his examples, set the starting amount to $100 in Settings.
+
+Details Kevin has not confirmed are marked **[Assumed]** in the handoff; two more
+were settled while building: a win starts a fresh ladder sized to the cash then on
+hand, and below the starting cash the starting bet stays at its opening level (the
+engine trims a bet the bankroll cannot cover).
 
 ## Betting simulator
 
 Tap **📊** in the top bar to open the simulator. Pick a **betting system**
-(Martingale or a flat-bet control), how many **sessions** to run, and how many
+(Martingale, a flat-bet control, or [Kevin's ladder](#kevins-strategy)), who plays the
+hands (basic strategy or Kevin's rules), how many **sessions** to run, and how many
 **hands** each, then **Run**. It plays thousands of sessions headlessly through the
-real game engine — every hand by basic strategy, the system only choosing the bet —
+real game engine — the system only choosing the bet —
 and charts the **distribution of final profit/loss**, with summary stats (mean,
 median, ruin rate, best/worst).
 
@@ -239,6 +271,7 @@ anchors), the Hi-Lo counting math, and the betting simulator. Money is tracked i
 | **8 (done)** | Phone polish: SVG suits & icons, iOS audio/touch/storage fixes, staged dealer turn, screen-scaled cards, Rebet & deal, preset-based Settings, vibration + keep-screen-on, GitHub Pages deploy workflow |
 | **9 (done)** | Trainer: cost of each mistake, insurance coaching, table rules in Settings, Practice screen (stats, generated strategy chart, drills), count quiz |
 | **10 (done)** | Visual refresh: selectable tables (Emerald club / Midnight / Noir gold), Refined classic + Noir card faces, burgundy / blue backs, inlaid chips, one-line count bar that scales with the screen |
+| **11 (done)** | Kevin's strategy: his count as a second counting system, his play rules as a labelled hint strategy, his betting ladder + play policy in the simulator |
 | Next | In-app install hint (iOS *Add to Home Screen* tip, Android Install button); real app icon |
 
 ## Trainer features
