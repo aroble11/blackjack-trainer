@@ -2,7 +2,7 @@
 
 This is the agreed write-up of Kevin's blackjack strategy, for a new session to pick up. It replaces the raw notes in `REFINE THIS - KEVINs STRAT NOTES.txt`, which are incomplete and partly superseded (the 5/10/15/30/35 ladder, the $100 stop and the "reserve" rules in that file are all out of date).
 
-**Status:** strategy defined and reviewed by Kevin over three rounds. Nothing has been built into the app. No code or config has changed.
+**Status:** reviewed by Kevin over three rounds and built into the app in commit `af14986` as three separate, labelled options (his count, his play rules as a hint mode, his ladder in the simulator). Section 5 says where each piece lives. Three questions for Kevin are still open, and one built behaviour may not match his rule on lowering the starting bet (section 4).
 
 Each rule below is marked:
 
@@ -59,6 +59,7 @@ Hard totals:
 - The starting bet is tied to the cash the player starts with. **[Kevin]**
 - When cash on hand reaches double the starting cash, the starting bet doubles; at four times, it doubles again. **[Kevin]**
 - When money is lost and cash falls back, the starting bet decreases again. It never goes below the table minimum. **[Kevin]**
+  - **As built:** the bet drops back only to its opening level. Below the starting cash it stays at the opening bet and does not fall further toward the table minimum. At $100 and a $5 table (the 20× ratio) the two readings agree. At 10× or 5× they differ; see open question 4.
 - Kevin gave three example ratios of starting cash to starting bet. **[Assumed]** that these are three selectable options; which he normally uses is an open question.
 
 | Ratio | Start | Cash doubled | Doubled again |
@@ -104,27 +105,34 @@ The count does not affect bet size at all. **[Kevin]**
 - A blackjack payout or a won double counts as an ordinary win.
 - The table maximum caps any step.
 
+Settled while building (Claude's choices, not asked of Kevin):
+
+- A win starts a fresh ladder sized to the cash on hand at that moment.
+- Below the starting cash, the starting bet stays at its opening level; the engine trims any bet the bankroll cannot cover.
+
 ## 4. Open questions for Kevin
 
 1. Is the cutoff always 12, or does it change with the number of decks and how many cards are left? His original notes said hot/cold "also depends on the number of cards left in the shoe", but his answer gave a flat ±12.
 2. Which cash-to-bet ratio does he normally use: 20, 10 or 5 times the bet?
 3. Does he stop only when he can't cover the table minimum, or earlier?
+4. When cash falls below what he started with, does the starting bet drop toward the table minimum? Example: $100 at 10×, starting bet $10; after losing down to $60, is the next starting bet $10 (as built) or $5?
 
-None of these block a build: each can be a setting, defaulting to the values above (flat ±12, 20×, stop at table minimum).
+The build uses defaults for 1–3: a flat ±12 (`countCutoff`), 20× first in `cashToBetRatios`, and stopping when the table minimum can't be covered. Question 4 would need a change to `kevinStartingBet` if Kevin says $5.
 
-## 5. Things to know before building
+## 5. Things to know
 
 - **This is Kevin's strategy, not an optimal one.** The ladder is a loss-chasing progression and does not change the house edge. Standing on 12–14 against a dealer 7 or higher is costly even in a high-card-rich deck. Neither has been measured; the simulator is the way to put numbers on them.
 - **Do not let Kevin's play rules replace the computed advisor.** `AGENTS.md` and spec §6 treat teaching a wrong move as the worst bug. Kevin's plays should be a separate, clearly labelled mode alongside basic strategy.
 - **The ±12 cutoff is untested.** Because it is a raw running count, it means much more late in a shoe than early, and more in a 1-deck game than a 6-deck one.
 
-Where the pieces would attach in the current code (none of this is done):
+Where it lives in the app (built in `af14986`):
 
-- **Count:** `src/teaching/counting.js` has a `TAGGERS` map with only `'hi-lo'`; `isSupportedSystem()` and the capability guard in `src/engine/validateRules.js` reject anything else. Kevin's count is a second tagger with the opposite sign convention, so the readout and any "hot/cold" label need to account for that.
-- **Betting:** `src/sim/betting-systems.js` systems expose `bet()` and `settle(net)` and are created with only `baseBetCents` and `tableMaxCents`. Kevin's ladder also needs the current bankroll and the starting cash, so the `create` signature or the `settle` call must carry bankroll.
-- **Play:** the simulator plays every hand with the basic-strategy advisor. Simulating Kevin's strategy faithfully needs a pluggable play policy that can see the count.
-- **Config:** `config/blackjack-rules.config.js` is the single source of truth (`table.minBet` 5, `table.maxBet` 500, `table.startingBankroll` 500, `teaching.countingSystem` 'hi-lo'). Kevin's examples assume starting cash of $100 at a $5 table.
-- Money is integer cents everywhere.
+- **Count:** `kevinTag` in `src/teaching/counting.js`, a second counting system next to Hi-Lo, chosen in Settings → Display → Counting system. The readout shows Hot / Normal / Cold at the cutoff instead of a true count, and the count quiz follows the selected system.
+- **Play:** `kevinAction` in `src/teaching/kevin.js` holds his hard 12–16 rules. It is reached through `recommend('kevin', …, { kevinCount })` in `src/teaching/strategies.js` and chosen in Settings → Teaching → Hint strategy. Soft hands, doubles, splits and surrender fall back to the computed advisor, and the hint says so.
+- **Betting:** `kevinStartingBet`, `kevinLadderSteps` and `kevinLadder` in `src/sim/betting-systems.js`, chosen in the Betting simulator → System. Betting systems now get `settle(net, bankrollCents)`. The simulator's `play: 'kevin'` policy (Hands by → Kevin's rules) plays hands by his rules.
+- **Tunables:** `KEVIN_STRATEGY` in `config/user-strategies.config.js` (`countCutoff`, `cashToBetRatios`, `safetyStep`).
+- **Tests:** `tests/kevin.test.js`, including his three worked ladders.
+- To match his examples, set the starting amount to $100 in Settings at a $5 table.
 
 ## 6. How this was arrived at
 
