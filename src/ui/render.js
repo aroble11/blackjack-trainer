@@ -36,7 +36,7 @@ import { DECK_CHOICES, AMOUNT_CHOICES, choicesWith, settingsPending, QUIZ_EVERY 
 import { canVibrate } from '../assets/haptics.js';
 import { canKeepAwake } from './wake-lock.js';
 import { icon } from '../assets/icons.js';
-import { APPEARANCE_CHOICES, APPEARANCE_LABELS } from '../assets/theme.js';
+import { APPEARANCE_CHOICES, APPEARANCE_LABELS, cardSkin } from '../assets/theme.js';
 import { renderTrainer } from './trainer-screen.js';
 
 const cardFront = cardFaceSvg;
@@ -831,9 +831,10 @@ function renderDeckStack(g, options) {
   const countBarShown = t.showCardCounting && t.countingSystem !== 'none' && showCount;
   const topOffset = countBarShown ? '5.5rem' : '3.2rem';
   const D = deckPct * 24;
+  const { stack } = cardSkin().face; // edge colours match the card face in use
   const hD = D / 2;
 
-  // Left face (84h = long side) — cream card-stock color, rounded to match the card's rx
+  // Left face (84h = long side) — the card-stock edge color, rounded to match the card's rx
   const leftFace =
     D > 0.1
       ? `<path d="${roundedPolygonPath(
@@ -844,7 +845,7 @@ function renderDeckStack(g, options) {
             [24, 84],
           ],
           6
-        )}" fill="#ece9e2"/>`
+        )}" fill="${stack.side}"/>`
       : '';
   // Bottom face (60w = short side) — slightly darker, rounded to match the card's rx
   const bottomFace =
@@ -857,14 +858,14 @@ function renderDeckStack(g, options) {
             [84, 84],
           ],
           6
-        )}" fill="#d8d4cc"/>`
+        )}" fill="${stack.bottom}"/>`
       : '';
   // Card edge lines on left face
   const edgeLines =
     D > 0.1
       ? Array.from({ length: 6 }, (_, i) => {
           const y = ((i + 1) * 84) / 7;
-          return `<line x1="24" y1="${y.toFixed(1)}" x2="${(24 - D).toFixed(1)}" y2="${(y + hD).toFixed(1)}" stroke="rgba(0,0,0,0.08)" stroke-width="0.6"/>`;
+          return `<line x1="24" y1="${y.toFixed(1)}" x2="${(24 - D).toFixed(1)}" y2="${(y + hD).toFixed(1)}" stroke="${stack.line}" stroke-width="0.6"/>`;
         }).join('')
       : '';
 

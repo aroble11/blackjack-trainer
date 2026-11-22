@@ -25,9 +25,17 @@ export const APPEARANCE_LABELS = {
 };
 
 // Card faces: stock colour, edge, the two suit inks and the hairline frame.
+// `stack` colours the side, bottom and edge lines of the shoe's deck stack,
+// so the stack's card edges match the face in use.
 export const CARD_FACES = {
-  classic: { face: '#fbf7ec', edge: '#cfc6ad', black: '#1d1a16', red: '#b3261e', frame: '#c9a961' },
-  noir: { face: '#1b1e25', edge: '#c9a961', black: '#ece6d5', red: '#ff5a5f', frame: '#c9a961' },
+  classic: {
+    face: '#fbf7ec', edge: '#cfc6ad', black: '#1d1a16', red: '#b3261e', frame: '#c9a961',
+    stack: { side: '#ece9e2', bottom: '#d8d4cc', line: 'rgba(0,0,0,0.08)' },
+  },
+  noir: {
+    face: '#1b1e25', edge: '#c9a961', black: '#ece6d5', red: '#ff5a5f', frame: '#c9a961',
+    stack: { side: '#23262d', bottom: '#181a1f', line: 'rgba(201,169,97,0.55)' },
+  },
 };
 
 // Card backs: field colour, lattice/emblem ink and the border around the field.

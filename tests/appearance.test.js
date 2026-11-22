@@ -54,3 +54,15 @@ describe('appearance settings', () => {
     }
   });
 });
+
+describe('deck stack edges', () => {
+  afterEach(() => applyAppearance({}));
+
+  it('follow the card face', async () => {
+    const { cardSkin } = await import('../src/assets/theme.js');
+    applyAppearance({ cardFace: 'classic' });
+    const classic = cardSkin().face.stack;
+    applyAppearance({ cardFace: 'noir' });
+    expect(cardSkin().face.stack).not.toEqual(classic);
+  });
+});
