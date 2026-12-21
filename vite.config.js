@@ -16,7 +16,7 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['icons/apple-touch-icon.png'],
+      includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-48.png'],
       manifest: {
         name: 'Blackjack Trainer',
         short_name: 'Blackjack',
