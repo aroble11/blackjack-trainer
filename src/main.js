@@ -3,6 +3,7 @@ import RULES from '../config/blackjack-rules.config.js';
 import { validateRules } from './engine/validateRules.js';
 import { createGame, Phase } from './engine/game.js';
 import { setupPwa } from './pwa.js';
+import { setupInstall } from './install.js';
 import { mount } from './ui/controls.js';
 import { loadPersisted, savePersisted } from './persistence/persist.js';
 import { setMuted } from './assets/sound.js';
@@ -59,8 +60,11 @@ async function start() {
   };
 
   const stats = normalizeStats(persisted?.stats);
-  const options = { warnings, settings, stats, persist, pwa: {} };
-  const view = mount(document.querySelector('#app'), game, options);
+  const options = { warnings, settings, stats, persist, pwa: {}, install: {} };
+  // Detect install state before the first render so the hint doesn't flash in.
+  let view = null;
+  setupInstall(options.install, () => view?.refresh());
+  view = mount(document.querySelector('#app'), game, options);
   setupPwa(options.pwa, view.refresh);
 }
 

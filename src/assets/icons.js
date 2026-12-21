@@ -75,6 +75,8 @@ const ICONS = {
   settings: S(gearPath()),
   // Circular arrow — reset the bankroll.
   reset: S(stroke('M19 12a7 7 0 1 1-2.05-4.95') + stroke('M19.2 3.8v3.9h-3.9')),
+  // Box with an up arrow — the iOS Share button, for the install steps.
+  share: S(stroke('M8.5 9.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1.5') + stroke('M12 14.5V2.8M8.4 6.2 12 2.6l3.6 3.6')),
 };
 
 /** The named icon's SVG markup ('' for an unknown name). */

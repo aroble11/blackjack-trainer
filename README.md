@@ -18,8 +18,8 @@ insurance coaching, table rules in Settings, a Practice screen with stats, a
 generated strategy chart and drills, and a count quiz (see
 [Trainer features](#trainer-features)). It's live at
 https://aroble11.github.io/blackjack-trainer/ and verified installed and offline on
-a real Android phone and iPhone. Remaining: an in-app install hint (see
-[Roadmap](#roadmap)).
+a real Android phone and iPhone, with an in-app install hint (see
+[Installing on a phone](#installing-on-a-phone-phase-6)).
 
 ## Quick start
 
@@ -247,6 +247,14 @@ so the app is deployed to GitHub Pages at https://aroble11.github.io/blackjack-t
   button by the address bar; there is no auto-prompt). Vibration isn't available to
   web apps on iPhone.
 
+**In-app install hint** (`src/install.js`): in a browser tab that can install, a bar
+above the chips offers it while betting (never mid-hand). On Android / desktop
+Chrome it's an **Install** button that opens the browser's own install dialog
+(from the held `beforeinstallprompt` event); on iPhone/iPad it shows the
+*Share → Add to Home Screen* steps, since iOS has no install API. Closing the bar
+is saved; **Settings → App** still offers it. Nothing shows once the app runs
+installed, or on browsers that offer neither (e.g. Firefox on Android).
+
 The production build precaches the app and simulation worker. **Ready for offline
 play** appears after caching is available. Updates are offered explicitly and can
 be installed only between hands, after saving progress. Settings includes
@@ -276,13 +284,13 @@ anchors), the Hi-Lo counting math, and the betting simulator. Money is tracked i
 | **3 (done)** | Computed basic-strategy advisor with tap-to-reveal hints + explanations |
 | **4 (done)** | Hi-Lo running/true count as the shoe depletes |
 | **5 (done)** | Betting-system simulator (Martingale + flat) with outcome charts |
-| **6 (done)** | Host over HTTPS (GitHub Pages); install + offline verified on real Android & iPhone; real app icon (A♠ K♥ fan) |
+| **6 (done)** | Host over HTTPS (GitHub Pages); install + offline verified on real Android & iPhone; real app icon (A♠ K♥ fan); in-app install hint (Android Install button, iOS *Add to Home Screen* steps) |
 | **7 (done)** | Casino-table redesign: felt + wood rail, curved felt branding, pip-layout cards & court art, chip art, hand-total bubbles, color-coded action buttons, round-result overlays |
 | **8 (done)** | Phone polish: SVG suits & icons, iOS audio/touch/storage fixes, staged dealer turn, screen-scaled cards, Rebet & deal, preset-based Settings, vibration + keep-screen-on, GitHub Pages deploy workflow |
 | **9 (done)** | Trainer: cost of each mistake, insurance coaching, table rules in Settings, Practice screen (stats, generated strategy chart, drills), count quiz |
 | **10 (done)** | Visual refresh: selectable tables (Emerald club / Midnight / Noir gold), Refined classic + Noir card faces, burgundy / blue backs, inlaid chips, one-line count bar that scales with the screen |
 | **11 (done)** | Kevin's strategy: his count as a second counting system, his play rules as a labelled hint strategy, his betting ladder + play policy in the simulator |
-| Next | In-app install hint (iOS *Add to Home Screen* tip, Android Install button) |
+| Next | Not yet scoped: keep the in-progress hand across iOS app kills; landscape layout |
 
 ## Trainer features
 

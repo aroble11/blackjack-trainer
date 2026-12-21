@@ -109,6 +109,19 @@ export function mount(root, game, options = {}) {
       return;
     }
     if (action === 'checkUpdate') { options.pwa?.check?.(); return; }
+    // Install hint: open the browser's install dialog (it must start in this tap),
+    // or close the bar for good.
+    if (action === 'installApp') {
+      options.install?.prompt?.();
+      render(root, game, options);
+      return;
+    }
+    if (action === 'dismissInstallHint') {
+      if (settings) settings.installHintDismissed = true;
+      if (persist) persist();
+      render(root, game, options);
+      return;
+    }
     // Reset bankroll is destructive, so ↺ only opens a confirm bar; the bar's
     // own "Reset" button (data-action="reset") does the reset below.
     if (action === 'askReset' || action === 'cancelReset') {

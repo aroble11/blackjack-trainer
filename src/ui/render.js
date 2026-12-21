@@ -36,6 +36,7 @@ import { DECK_CHOICES, AMOUNT_CHOICES, choicesWith, settingsPending, QUIZ_EVERY 
 import { canVibrate } from '../assets/haptics.js';
 import { canKeepAwake } from './wake-lock.js';
 import { icon } from '../assets/icons.js';
+import { installHintKind } from '../install.js';
 import { APPEARANCE_CHOICES, APPEARANCE_LABELS, cardSkin } from '../assets/theme.js';
 import { renderTrainer } from './trainer-screen.js';
 
@@ -431,7 +432,7 @@ function renderSettingsPanel(g, options) {
         </select>
       </div>
       ${strategy === 'kevin' ? `<p class="settings-example">Kevin's own rules for hard 12–16, read off Kevin's count. Not an optimal strategy — hints and mistake flags follow it instead of basic strategy.</p>` : ''}
-      ${options.pwa ? '<div class="settings-section">App</div><div class="settings-row"><button class="btn" data-action="checkUpdate">Check for updates</button></div>' : ''}
+      ${options.pwa ? `<div class="settings-section">App</div>${renderInstallSetting(options.install)}<div class="settings-row"><button class="btn" data-action="checkUpdate">Check for updates</button></div>` : ''}
     </div>`;
 }
 
@@ -1070,6 +1071,7 @@ function renderContent(root, g, options = {}) {
       </div>
       ${renderDeckStack(g, options)}
       ${renderDeviation(options.ui?.deviation)}
+      ${renderInstallHint(g, options)}
       ${renderControls(g, options)}
       ${
         warnings.length
@@ -1079,6 +1081,40 @@ function renderContent(root, g, options = {}) {
           : ''
       }
     </div>`;
+}
+
+const IOS_STEPS = `tap ${icon('share')}&nbsp;<strong>Share</strong> (in <strong>•••</strong> on iOS&nbsp;26), then <strong>Add to Home Screen</strong>`;
+
+/**
+ * The "install this app" bar: only while betting (never mid-hand), only in a
+ * browser tab that can install, and gone for good once closed (Settings → App
+ * still offers it).
+ */
+function renderInstallHint(g, options) {
+  const kind = installHintKind(options.install);
+  if (!kind || g.phase !== Phase.Betting || options.settings?.installHintDismissed) return '';
+  if (options.ui?.settingsShown || options.ui?.confirmReset) return '';
+  if (kind === 'prompt') {
+    return `<div class="confirm-bar install-hint" role="status">
+      <span>Install the app to play full screen and offline.</span>
+      <span class="install-actions">${btn('dismissInstallHint', 'Not now')}${btn('installApp', 'Install', { cls: 'primary' })}</span>
+    </div>`;
+  }
+  return `<div class="confirm-bar install-hint" role="status">
+    <span>Install the app: ${IOS_STEPS}.</span>
+    <span class="install-actions">${btn('dismissInstallHint', 'Got it')}</span>
+  </div>`;
+}
+
+function renderInstallSetting(install) {
+  const kind = installHintKind(install);
+  if (kind === 'prompt') {
+    return '<div class="settings-row"><span class="settings-label">Play full screen and offline</span><button class="btn" data-action="installApp">Install app</button></div>';
+  }
+  if (kind === 'ios') {
+    return `<div class="settings-row"><span class="settings-label">Install app</span></div><p class="settings-example install-steps">In Safari, ${IOS_STEPS}.</p>`;
+  }
+  return '';
 }
 
 function renderPwa(g, pwa) {

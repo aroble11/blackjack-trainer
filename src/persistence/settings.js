@@ -27,6 +27,8 @@ export function normalizeSettings(saved, rules, strategies) {
     randomCutCard: bool('randomCutCard', rules.shoe.randomCutCard),
     vibration: bool('vibration', true), keepAwake: bool('keepAwake', true),
     countQuiz: bool('countQuiz', false),
+    // The table-top "install this app" hint was closed; Settings → App still offers it.
+    installHintDismissed: bool('installHintDismissed', false),
     numberOfDecks: integer('numberOfDecks', rules.shoe.numberOfDecks, 1, 8),
     startingAmount, maxBet: integer('maxBet', rules.table.maxBet, 100, startingAmount),
     // Appearance (table / card face / card back): an unknown or missing value
