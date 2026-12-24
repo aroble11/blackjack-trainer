@@ -35,15 +35,15 @@ export function standEV(total, dealerDist) {
 }
 
 /** EV of taking at least one more card, then playing optimally (hit vs stand). */
-export function hitOptimalEV(total, soft, dealerDist, memo) {
+export function hitOptimalEV(total, soft, dealerDist, memo, draw = DRAW) {
   const key = `${total}${soft ? 's' : 'h'}`;
   const cached = memo.get(key);
   if (cached !== undefined) return cached;
   let ev = 0;
-  for (const { v, p } of DRAW) {
+  for (const { v, p } of draw) {
     const next = addCard(total, soft, v);
     if (next.total > 21) ev += p * -1;
-    else ev += p * Math.max(standEV(next.total, dealerDist), hitOptimalEV(next.total, next.soft, dealerDist, memo));
+    else ev += p * Math.max(standEV(next.total, dealerDist), hitOptimalEV(next.total, next.soft, dealerDist, memo, draw));
   }
   memo.set(key, ev);
   return ev;
@@ -55,9 +55,9 @@ export function optimalEV(total, soft, dealerDist, memo) {
 }
 
 /** EV of doubling: one card only, then stand, at twice the stake. */
-export function doubleEV(total, soft, dealerDist) {
+export function doubleEV(total, soft, dealerDist, draw = DRAW) {
   let ev = 0;
-  for (const { v, p } of DRAW) {
+  for (const { v, p } of draw) {
     const next = addCard(total, soft, v);
     ev += p * (next.total > 21 ? -1 : standEV(next.total, dealerDist));
   }

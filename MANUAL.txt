@@ -267,8 +267,8 @@ HOW IT WORKS (and why you can trust it)
    average, -1.0 means lose one, 0 is break-even.
 
 THE HONEST CAVEAT
-   For a handful of razor-close decisions (the classic example is Ace,2 vs a
-   dealer 5), the underlying math can land on the opposite side of some published
+   For a handful of razor-close decisions (for example 16 vs a dealer 10 without
+   surrender), the underlying math can land on the opposite side of some published
    charts by a hair. For those edge cases, cross-check an authoritative
    basic-strategy chart for your exact ruleset. The hint never replaces good
    judgment on the knife-edge cells — but for the vast majority of hands it is

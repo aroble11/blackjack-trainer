@@ -21,7 +21,9 @@ Those references also disclose simplification of sibling-hand histories for thei
 
 ## Three or more decks
 
-The existing infinite-deck draw model is retained, with a shared capped re-split calculation. It follows H17/S17, DAS, surrender and doubling rules, but does not model finite-deck removal effects. The in-app hint labels this approximation. The known A,2 versus 5 close decision remains documented; single-deck composition calculations now resolve it separately.
+The existing infinite-deck draw model is retained, with a shared capped re-split calculation. It follows H17/S17, DAS, surrender and doubling rules, but does not model finite-deck removal effects. The in-app hint labels this approximation.
+
+Two-card soft hands (A,2 to A,9) are the exception. They hold the closest doubling decisions, and the infinite-deck model hits A,2 versus 5 and A,4 versus 4 where a real shoe doubles. They use the same calculation with draw odds for the configured number of decks, minus the two cards and the upcard. If doubling is within 0.001 EV of the next-best play, the exact finite-deck solver decides instead. This was checked against the exact solver for every soft total and upcard at 3 to 8 decks, under S17 and H17. Hard hands keep the infinite-deck model so that the advice for a total never depends on which cards made it.
 
 ## Validation and practical limits
 

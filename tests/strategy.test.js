@@ -68,12 +68,21 @@ describe('basic strategy — soft totals (S17, DAS)', () => {
     expect(rec(['AS', '6H'], '2D')).toBe('hit'); // soft 17 vs 2
   });
 
-  it('treats A,2 vs 5 as the knife-edge cell it is (hit vs double within ~0.01 EV)', () => {
-    // The infinite-deck model picks hit here by < 0.01 EV; many charts say double.
-    // This is THE canonical marginal soft-double cell — exactly why the app tells
-    // you to cross-check an authoritative chart for the closest decisions.
-    const { evs } = bestAction(parseCards(['AS', '2H']), parseCard('5D'), LS);
-    expect(Math.abs(evs.hit - evs.double)).toBeLessThan(0.01);
+  it('doubles the two razor-close cells, A,2 vs 5 and A,4 vs 4, at every multi-deck size', () => {
+    // A pure infinite-deck model hits both by under 0.01 EV; a real shoe doubles.
+    for (const numberOfDecks of [3, 4, 5, 6, 7, 8]) {
+      for (const hitsSoft17 of [false, true]) {
+        const rules = withRules({ shoe: { numberOfDecks }, dealer: { hitsSoft17 }, player: { surrender: 'late' } });
+        expect(rec(['AS', '2H'], '5D', rules)).toBe('double');
+        expect(rec(['AS', '4H'], '4D', rules)).toBe('double');
+      }
+    }
+  });
+
+  it('falls back to hitting those cells when doubling is not allowed', () => {
+    const rules = withRules({ player: { doubleRestriction: '9-11' } });
+    expect(rec(['AS', '2H'], '5D', rules)).toBe('hit');
+    expect(rec(['AS', '4H'], '4D', rules)).toBe('hit');
   });
 });
 

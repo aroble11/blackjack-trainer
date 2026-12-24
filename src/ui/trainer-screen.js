@@ -105,7 +105,7 @@ function renderChart(rules) {
     <p class="sim-caption">Hard 18 and up: always stand.</p>
     ${chartTable('Soft totals', SOFT_ROWS, (x) => `A,${x}`, chart.soft)}
     ${chartTable('Pairs', PAIR_ROWS, (p) => `${p},${p}`, chart.pairs)}
-    <p class="sim-caption">Infinite-deck model; deck-specific composition effects are not modeled.${
+    <p class="sim-caption">Soft totals use a real shoe; hard totals and pairs use an infinite-deck model.${
       fewDecks
         ? ' In this 1–2 deck game the in-game hint uses an exact finite-deck calculation, so it can differ from this chart on a few close hands.'
         : ''

@@ -501,7 +501,9 @@ function renderHintPanel(g, options) {
   const caveat = showComputed
     ? rec.model === 'finite'
       ? 'Finite-deck calculation for this hand; previous rounds are not counted. Split values approximate sibling-hand histories. Cross-check your rules.'
-      : 'Infinite-deck approximation; deck-specific composition effects are not modeled. Cross-check a chart for your rules.'
+      : rec.model === 'shoe'
+        ? 'Calculated for your number of decks, without this hand and the upcard; previous rounds are not counted. Cross-check a chart for your rules.'
+        : 'Infinite-deck approximation; deck-specific composition effects are not modeled. Cross-check a chart for your rules.'
     : 'User-defined strategy — not verified as optimal.';
   return `<div class="hint-panel">
       <p class="hint-move">${rec.fallback ? 'Basic strategy' : rec.label}: <strong>${ACTION_LABEL[rec.action]}</strong></p>
@@ -1126,15 +1128,48 @@ function renderPwa(g, pwa) {
     (pwa.updateAvailable ? btn('installUpdate', stable ? 'Update app' : 'Update after this hand', { disabled: !stable }) : '') + '</div>';
 }
 
+// The table's phase and the hand being played at the last render (see below).
+let lastPhase = null;
+let lastTurn = '';
+
+/**
+ * Rebuilding the table drops its scroll position, which matters when split hands
+ * overflow a short screen. Keep it within a phase, start each new phase at the
+ * top (the dealer's cards), and whenever play moves to another split hand, that
+ * hand gets a card or the hint opens above it, scroll just enough to show the
+ * whole hand.
+ */
+function restoreTableScroll(root, g, prevScroll) {
+  const table = root.querySelector?.('.table-area');
+  if (!table) return;
+  const hands = g.playerHands;
+  const turn = g.phase === Phase.PlayerTurn && hands.length > 1
+    ? [hands.length, g.activeHandIndex, activeHand(g)?.cards.length, !!table.querySelector('.hint-panel')].join()
+    : '';
+  if (prevScroll != null && g.phase === lastPhase) table.scrollTop = prevScroll;
+  const hand = turn && (prevScroll == null || turn !== lastTurn) ? table.querySelector('.hand-block.active') : null;
+  if (hand) {
+    const view = table.getBoundingClientRect();
+    const box = hand.getBoundingClientRect();
+    if (box.bottom > view.bottom) table.scrollTop += Math.ceil(box.bottom - view.bottom);
+    else if (box.top < view.top) table.scrollTop -= Math.ceil(view.top - box.top);
+  }
+  lastPhase = g.phase;
+  lastTurn = turn;
+}
+
 /** Whole-tree renders retain keyboard focus and scroll position where possible. */
 export function render(root, g, options = {}) {
   const active = root.ownerDocument?.activeElement;
   const action = root.contains?.(active) ? active?.dataset?.action : null;
   const value = active?.dataset?.value;
   const scroll = root.querySelector?.('.settings-panel')?.scrollTop ?? 0;
+  const tableScroll = root.querySelector?.('.table-area')?.scrollTop ?? null;
   // Mid-reveal, draw the partially-revealed view of the already-settled round.
   const reveal = options.ui?.reveal;
-  renderContent(root, reveal != null ? stagedView(g, reveal) : g, options);
+  const view = reveal != null ? stagedView(g, reveal) : g;
+  renderContent(root, view, options);
+  restoreTableScroll(root, view, tableScroll);
   const panel = root.querySelector?.('.settings-panel');
   if (panel) panel.scrollTop = scroll;
   if (action) {

@@ -5,9 +5,8 @@
  * Basic strategy is computed with the infinite-deck (full-shoe) approximation:
  * each rank A-9 is drawn with probability 1/13 and a ten-value with 4/13. This
  * is the basis of the canonical multi-deck charts and is essentially exact for
- * 4-8 decks. (Single/double-deck composition effects — a handful of cells — are
- * not modeled; the in-app note flags cross-checking against an authoritative
- * chart.)
+ * 4-8 decks. The exceptions are a few razor-close soft doubles, which advisor.js
+ * prices with drawWithout() instead; 1-2 decks use finite-deck.js.
  */
 
 // Distinct draw outcomes with their probabilities. `v` is the card's base value
@@ -24,6 +23,15 @@ export const DRAW = [
   { v: 10, p: 4 / 13 },
   { v: 11, p: 1 / 13 },
 ];
+
+/** The same draw outcomes for a real shoe, with the given visible cards (base values) taken out. */
+export function drawWithout(numberOfDecks, visible) {
+  const left = numberOfDecks * 52 - visible.length;
+  return DRAW.map(({ v }) => ({
+    v,
+    p: (numberOfDecks * (v === 10 ? 16 : 4) - visible.filter((x) => x === v).length) / left,
+  }));
+}
 
 /**
  * Add a card (base value `v`) to a hand described by (total, soft). `soft` means

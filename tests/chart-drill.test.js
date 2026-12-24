@@ -24,6 +24,8 @@ describe('generated strategy chart', () => {
     expect(chart.soft[7][col('2')]).toBe('S'); // A,7 vs 2
     expect(chart.soft[7][col('3')]).toBe('Ds');
     expect(chart.soft[7][col('9')]).toBe('H');
+    expect(chart.soft[2][col('5')]).toBe('Dh'); // A,2 vs 5
+    expect(chart.soft[4][col('4')]).toBe('Dh'); // A,4 vs 4
     expect(chart.pairs['8'].every((c) => c === 'P')).toBe(true);
     expect(chart.pairs['10'].every((c) => c === 'S')).toBe(true);
     expect(chart.pairs['A'].every((c) => c === 'P')).toBe(true);

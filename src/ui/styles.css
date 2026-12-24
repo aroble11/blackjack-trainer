@@ -1260,6 +1260,20 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--paper); ou
 .pwa-status:empty { display: none; }
 .pwa-status .btn { min-height: 32px; padding: .25rem .65rem; margin-left: .4rem; }
 progress { width: 100%; accent-color: var(--accent); }
+/* The hint and surrender buttons float just above the controls, exactly where the
+   mistake note sits: leave their column free so they stay visible and tappable. */
+.deviation-note:has(~ .controls :is(.hint-fab, .surrender-fab)) { margin-right: 2.9rem; }
+
+/* Three or four split hands take two rows. Drop the felt branding and the chip
+   stacks (the amounts stay) so both rows fit on a phone. */
+@media (max-height: 900px) {
+  .table-area:has(.hand-block:nth-child(3)) .felt-brand,
+  .table-area:has(.hand-block:nth-child(3)) .hand-stake .bet-stack { display: none; }
+  .player-area:has(.hand-block:nth-child(3)) { row-gap: 0.5rem; }
+  /* The hint stays in view while the table scrolls down to the second row. */
+  .table-area:has(.hand-block:nth-child(3)) .hint-panel { position: sticky; top: 0; background: var(--felt-edge); }
+}
+
 /* Short screens: while the hint is open, drop the chip stack under the hand
    (the amount stays) to give the hint more room. */
 @media (max-height: 650px) {

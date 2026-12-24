@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
 import { bestAction } from '../src/teaching/advisor.js';
+import { finiteDeckEVs } from '../src/teaching/finite-deck.js';
 import { parseCards, parseCard } from '../src/engine/cards.js';
 import { withRules } from './helpers/rules.js';
 
@@ -23,11 +24,17 @@ it.each(anchors)('matches published %i-deck EVs for %j vs %s', (decks, cards, up
   expect(result.model).toBe('finite');
 }, 30000);
 
-it('changes the close A,2 vs 5 decision for a single deck', () => {
-  const rec = (decks) => bestAction(parseCards(['AS', '2H']), parseCard('5D'), withRules({ shoe: { numberOfDecks: decks } }));
-  expect(rec(1).action).toBe('double');
-  expect(rec(6).action).toBe('hit');
-});
+// The multi-deck advisor uses a fast model; the exact solver is the reference for
+// the soft doubles close enough for that model to get wrong.
+const closest = [['2H', '5D'], ['3H', '4D'], ['4H', '4D'], ['6H', '2D'], ['7H', '2D']];
+const cases = [6, 8].flatMap((decks) => [false, true].flatMap((h17) => closest.map(([low, up]) => [decks, h17 ? 'H17' : 'S17', low, up])));
+it.each(cases)('agrees with the exact solver: %i decks %s, ace + %s vs %s', (decks, soft17, low, up) => {
+  const rules = withRules({ shoe: { numberOfDecks: decks }, dealer: { hitsSoft17: soft17 === 'H17' } });
+  const cards = parseCards(['AS', low]);
+  const { evs } = finiteDeckEVs(cards, parseCard(up), rules);
+  const exact = Object.keys(evs).reduce((best, a) => (evs[a] > evs[best] ? a : best), 'stand');
+  expect(bestAction(cards, parseCard(up), rules).action).toBe(exact);
+}, 30000);
 
 it('preserves cached EVs when a current bankroll forbids doubling', () => {
   const rules = withRules({ shoe: { numberOfDecks: 1 } });

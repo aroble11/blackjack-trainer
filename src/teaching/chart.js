@@ -54,17 +54,18 @@ export function cellCode(cards, upRank, rules) {
  * The whole chart: { hard: {total: codes[]}, soft: {x: codes[]}, pairs: {rank: codes[]} },
  * each codes[] in UPCARDS order. Cached per rule set (the relevant rule fields).
  *
- * Always the INFINITE-deck model: the exact finite-deck model the in-game hint
- * uses for 1–2 decks takes tens of seconds for a full chart, so for those games
- * the chart screen says the live hint may differ on a few close hands.
+ * Always the multi-deck model: the exact finite-deck model the in-game hint uses
+ * for 1–2 decks takes tens of seconds for a full chart, so those games get the
+ * 3-deck chart and the chart screen says the live hint may differ on a few close
+ * hands.
  */
 const cache = new Map();
 export function strategyChart(rules) {
-  const key = JSON.stringify([rules.dealer, rules.player, rules.payouts]);
+  const numberOfDecks = Math.max(3, rules.shoe.numberOfDecks); // soft hands depend on it
+  const key = JSON.stringify([rules.dealer, rules.player, rules.payouts, numberOfDecks]);
   if (cache.has(key)) return cache.get(key);
-  // Any deck count > 2 selects the infinite-deck model (which ignores the count).
-  const infRules = { ...rules, shoe: { ...rules.shoe, numberOfDecks: 8 } };
-  const row = (cards) => UPCARDS.map((up) => cellCode(cards, up, infRules));
+  const chartRules = { ...rules, shoe: { ...rules.shoe, numberOfDecks } };
+  const row = (cards) => UPCARDS.map((up) => cellCode(cards, up, chartRules));
   const chart = { hard: {}, soft: {}, pairs: {} };
   for (const t of HARD_ROWS) chart.hard[t] = row(hand(...HARD[t]));
   for (const x of SOFT_ROWS) chart.soft[x] = row(hand('A', String(x)));
