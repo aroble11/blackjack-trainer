@@ -16,10 +16,6 @@ export function setMuted(value) {
   muted = !!value;
 }
 
-export function isMuted() {
-  return muted;
-}
-
 /** Create/resume the AudioContext from within a user gesture (iOS-safe). */
 export function unlockAudio() {
   try {

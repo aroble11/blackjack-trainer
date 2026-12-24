@@ -108,7 +108,14 @@ export function mount(root, game, options = {}) {
       }).catch(() => { options.pwa.updating = false; options.pwa.error = true; render(root, game, options); });
       return;
     }
-    if (action === 'checkUpdate') { options.pwa?.check?.(); return; }
+    if (action === 'checkUpdate') {
+      const pwa = options.pwa;
+      if (!pwa || pwa.checkStatus === 'checking') return;
+      const show = (status) => { pwa.checkStatus = status; render(root, game, options); };
+      show('checking');
+      Promise.resolve(pwa.check ? pwa.check() : 'unavailable').catch(() => 'failed').then(show);
+      return;
+    }
     // Install hint: open the browser's install dialog (it must start in this tap),
     // or close the bar for good.
     if (action === 'installApp') {
@@ -151,6 +158,7 @@ export function mount(root, game, options = {}) {
       if (ui.settingsShown) closeSettings();
       else {
         ui.settingsShown = true;
+        if (options.pwa) options.pwa.checkStatus = null; // an old answer may no longer be true
         render(root, game, options);
         root.querySelector('.settings-panel button')?.focus();
       }
@@ -389,7 +397,8 @@ export function mount(root, game, options = {}) {
       ui.quizHands = 0;
     } else if ((action === 'next' || action === 'rebet') && quizDue(game, settings, ui)) {
       // Pause before leaving the finished round to ask for the running count.
-      ui.quiz = { guess: 0, answer: countFromShoe(game.shoe, game.rules.teaching?.countingSystem).running, pending: action, result: null };
+      const system = game.rules.teaching?.countingSystem;
+      ui.quiz = { guess: 0, system, answer: countFromShoe(game.shoe, system).running, pending: action, result: null };
       ui.hintShown = false;
       render(root, game, options);
       return;
@@ -403,10 +412,11 @@ export function mount(root, game, options = {}) {
     // Deal had been tapped (so a due reshuffle still gets its pause). If the
     // carried bet can't be dealt (e.g. a pending settings change reset it),
     // stop at the betting screen instead.
+    let newShoe = false; // a Settings change just replaced the shoe
     if (action === 'rebet') {
       if (!canRebet(game)) return;
       nextRound(game);
-      applyPendingSettings(game, settings);
+      newShoe = applyPendingSettings(game, settings);
       if (!canDeal(game)) {
         if (persist) persist();
         render(root, game, options);
@@ -415,14 +425,14 @@ export function mount(root, game, options = {}) {
       action = 'deal';
     }
 
-    // Dealing into a depleted shoe (or a shoe whose deck count no longer matches
-    // the configured setting, e.g. changed mid-hand and not yet applied): pause
+    // Dealing into a depleted or replaced shoe (or a shoe whose deck count no longer
+    // matches the configured setting, e.g. changed mid-hand and not yet applied): pause
     // on a "RESHUFFLE" announcement + the shuffle sound for 2s before actually
     // dealing, instead of an instant cut.
     if (
       action === 'deal' &&
       canDeal(game) &&
-      (needsReshuffle(game.shoe) || deckCountChanged(game)) &&
+      (newShoe || needsReshuffle(game.shoe) || deckCountChanged(game)) &&
       !game.shoe.continuousShuffle
     ) {
       ui.reshuffling = true;
@@ -518,6 +528,11 @@ export function mount(root, game, options = {}) {
       settings.countingSystem = el.value;
       applyCountingSystem(el.value, game.rules);
       ui.quizHands = 0;
+      // A question still open is now about the new count (a graded one stays as it was).
+      if (ui.quiz && !ui.quiz.result) {
+        ui.quiz.system = el.value;
+        ui.quiz.answer = countFromShoe(game.shoe, el.value).running;
+      }
     } else if (action === 'selectMaxBet') {
       // Clamp only pending bets; committed stakes are preserved.
       settings.maxBet = clamp(Number(el.value) || settings.maxBet, 100, settings.startingAmount);
@@ -694,9 +709,8 @@ function roundSummary(game) {
   return `${result}. Bankroll ${formatMoney(game.bankrollCents)}.`;
 }
 
+/** By money, like the result on the table: split hands and insurance can cancel out. */
 function roundOutcome(game) {
-  const outcomes = game.playerHands.map((h) => h.outcome);
-  if (outcomes.some((o) => o === 'win' || o === 'blackjack')) return 'win';
-  if (outcomes.length && outcomes.every((o) => o === 'lose' || o === 'surrender')) return 'lose';
-  return 'push';
+  const net = roundNet(game);
+  return net > 0 ? 'win' : net < 0 ? 'lose' : 'push';
 }

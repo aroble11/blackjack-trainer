@@ -275,7 +275,7 @@ function renderRulesSettings(r) {
       ${segRow('Double down on', 'doubleRestriction', [['any', 'Any 2 cards'], ['9-11', '9–11'], ['10-11', '10–11']], r.doubleRestriction)}
       ${switchRow('toggleRule', 'doubleAfterSplit', 'Double after split', r.doubleAfterSplit)}
       ${switchRow('toggleRule', 'surrender', 'Surrender', r.surrender !== 'none')}
-      ${r.blackjackPayout === 1.2 ? '<p class="settings-example">6 to 5 roughly triples the house edge — avoid these tables if you can.</p>' : ''}`;
+      ${r.blackjackPayout === 1.2 ? '<p class="settings-example">6 to 5 costs about 1.4¢ more per $1 bet, several times the usual house edge — avoid these tables if you can.</p>' : ''}`;
 }
 
 /** A row of look choices (table / card face / card back), each a swatch over its name. */
@@ -319,6 +319,15 @@ function amountSelect(action, label, values, current) {
         .join('')}
     </select>`;
 }
+
+/** What Settings says after "Check for updates". */
+const UPDATE_STATUS = {
+  checking: 'Checking…',
+  current: 'You’re up to date',
+  found: 'Found one. Tap Done, then Update app.',
+  failed: 'Couldn’t check. Are you online?',
+  unavailable: 'Not available in this browser',
+};
 
 function renderSettingsPanel(g, options) {
   const on = options.settings?.softDisplayBothValues ?? false;
@@ -432,7 +441,7 @@ function renderSettingsPanel(g, options) {
         </select>
       </div>
       ${strategy === 'kevin' ? `<p class="settings-example">Kevin's own rules for hard 12–16, read off Kevin's count. Not an optimal strategy — hints and mistake flags follow it instead of basic strategy.</p>` : ''}
-      ${options.pwa ? `<div class="settings-section">App</div>${renderInstallSetting(options.install)}<div class="settings-row"><button class="btn" data-action="checkUpdate">Check for updates</button></div>` : ''}
+      ${options.pwa ? `<div class="settings-section">App</div>${renderInstallSetting(options.install)}<div class="settings-row"><span class="settings-label" role="status">${UPDATE_STATUS[options.pwa.checkStatus] ?? 'App updates'}</span><button class="btn" data-action="checkUpdate">Check for updates</button></div>` : ''}
     </div>`;
 }
 
@@ -485,6 +494,7 @@ function renderHintPanel(g, options) {
   const rec = recommend(options.settings?.strategy ?? 'basic', hand.cards, g.dealerCards[0], g.rules, {
     ...decisionContext(g),
     kevinCount: runningCount(g.shoe.seenCards ?? [], 'kevin'), // Kevin's strategy reads his own count
+    hideCount: !!options.settings?.countQuiz,
   });
   // A chart that doesn't cover this hand falls back to computed basic strategy,
   // and the panel says so — never pass off a fallback as the user's chart.
@@ -524,7 +534,7 @@ function renderInsuranceHint(g, options) {
   const { pTen, ev, breakEven } = insuranceOdds(g.shoe, g.rules);
   const countShown =
     teaching.showCardCounting && teaching.countingSystem !== 'none' && !g.rules.shoe.continuousShuffle &&
-    (options.settings?.showCardCount ?? true);
+    (options.settings?.showCardCount ?? true) && !options.settings?.countQuiz;
   const why = teaching.explainHints
     ? `<p class="hint-why">Insurance is a side bet that the dealer's hole card is a ten. It pays ${g.rules.payouts.insurance}:1, so it only breaks even if that happens more than ${pctText(breakEven)} of the time — but only 4 of 13 cards (about 31%) are tens.</p>`
     : '';
@@ -821,18 +831,15 @@ function roundedPolygonPath(pts, r) {
   return parts.join(' ');
 }
 
-function renderDeckStack(g, options) {
+function renderDeckStack(g) {
   if (g.shoe.continuousShuffle) return '';
   const total = g.shoe.cards.length;
   const deckPct = Math.max(0, Math.min(1, (total - g.shoe.pos) / total));
   // Portrait card (60×84) — exact same proportions as game cards.
   // Left face (84h, depth going lower-left) is cream/white like card-stock edges.
-  // Rendered outside .table-area so it can bleed past the screen edge; the SVG
-  // is then rotated 45° via CSS from its top-right corner anchor.
-  const t = g.rules.teaching || {};
-  const showCount = options.settings?.showCardCount ?? true;
-  const countBarShown = t.showCardCounting && t.countingSystem !== 'none' && showCount;
-  const topOffset = countBarShown ? '5.5rem' : '3.2rem';
+  // Rendered inside .rules-line, so it hangs just below the count readout on any
+  // phone (notch or not) and can bleed past the screen edge; the SVG is then
+  // rotated 45° via CSS from its top-right corner anchor.
   const D = deckPct * 24;
   const { stack } = cardSkin().face; // edge colours match the card face in use
   const hD = D / 2;
@@ -878,7 +885,7 @@ function renderDeckStack(g, options) {
     .replace('<svg class="card-svg"', '<svg x="24" y="0" width="60" height="84"')
     .replace(/cardBackLattice/g, 'deckBackLattice');
 
-  return `<div class="deck-stack-wrap" style="top:${topOffset}" aria-label="Remaining shoe depth" data-shuffling="${g.justReshuffled ? 'true' : 'false'}">
+  return `<div class="deck-stack-wrap" aria-label="Remaining shoe depth" data-shuffling="${g.justReshuffled ? 'true' : 'false'}">
     <svg class="deck-stack-svg" viewBox="0 0 84 96" xmlns="http://www.w3.org/2000/svg">
       ${leftFace}
       ${bottomFace}
@@ -1050,9 +1057,10 @@ function renderContent(root, g, options = {}) {
       ${settingsShown ? '<div class="settings-backdrop" data-action="closeSettings"></div>' : ''}
       ${settingsShown ? renderSettingsPanel(g, options) : ''}
       ${renderCount(g, options)}
-      <div class="rules-line"><span class="rules-chip">${rulesChip(g.rules)}</span></div>
+      <div class="rules-line"><span class="rules-chip">${rulesChip(g.rules)}</span>${renderDeckStack(g)}</div>
       ${g.roundVoided ? '<p class="game-notice" role="status">Shoe ran out. This hand was voided, all stakes refunded, and a fresh shoe shuffled.</p>' : ''}
       ${settingsPending(options.settings, g.rules) ? '<p class="game-notice" role="status">Settings will apply at the next betting round.</p>' : ''}
+      ${options.saveFailed ? '<p class="game-notice" role="status">Can’t save on this device right now. Your bankroll and settings may be lost when you close the app.</p>' : ''}
       ${renderPwa(g, options.pwa)}
       <div class="table-area">
         ${renderDealer(g, options)}
@@ -1060,7 +1068,7 @@ function renderContent(root, g, options = {}) {
           options.ui?.reshuffling
             ? renderReshuffleOverlay(options.ui?.reshuffleMessage)
             : options.ui?.quiz
-              ? renderQuizPanel(options.ui.quiz, countSystemOf(g.rules.teaching))
+              ? renderQuizPanel(options.ui.quiz, countSystemOf({ countingSystem: options.ui.quiz.system }))
               : g.phase === Phase.RoundOver
               ? renderResultOverlay(g)
               : // The hint takes the branding's place between the hands, so
@@ -1071,7 +1079,6 @@ function renderContent(root, g, options = {}) {
         }
         ${renderPlayer(g, options)}
       </div>
-      ${renderDeckStack(g, options)}
       ${renderDeviation(options.ui?.deviation)}
       ${renderInstallHint(g, options)}
       ${renderControls(g, options)}
@@ -1158,11 +1165,16 @@ function restoreTableScroll(root, g, prevScroll) {
   lastTurn = turn;
 }
 
+// Set while the focused button has nowhere to go (every button is disabled during
+// the dealer's turn), so the first render with a usable one can give focus back.
+let focusWaiting = false;
+
 /** Whole-tree renders retain keyboard focus and scroll position where possible. */
 export function render(root, g, options = {}) {
   const active = root.ownerDocument?.activeElement;
   const action = root.contains?.(active) ? active?.dataset?.action : null;
   const value = active?.dataset?.value;
+  const refocus = !!action || (focusWaiting && (!active || active === root.ownerDocument.body));
   const scroll = root.querySelector?.('.settings-panel')?.scrollTop ?? 0;
   const tableScroll = root.querySelector?.('.table-area')?.scrollTop ?? null;
   // Mid-reveal, draw the partially-revealed view of the already-settled round.
@@ -1172,9 +1184,12 @@ export function render(root, g, options = {}) {
   restoreTableScroll(root, view, tableScroll);
   const panel = root.querySelector?.('.settings-panel');
   if (panel) panel.scrollTop = scroll;
-  if (action) {
+  focusWaiting = false;
+  if (refocus) {
     const matches = [...(root.querySelectorAll?.('[data-action]') ?? [])];
-    const next = matches.find((el) => el.dataset.action === action && el.dataset.value === value && !el.disabled);
-    (next ?? root.querySelector?.('.controls button:not(:disabled), .sim-run:not(:disabled)'))?.focus({ preventScroll: true });
+    const same = action && matches.find((el) => el.dataset.action === action && el.dataset.value === value && !el.disabled);
+    const next = same || root.querySelector?.('.controls button:not(:disabled), .sim-run:not(:disabled)');
+    next?.focus({ preventScroll: true });
+    focusWaiting = !next;
   }
 }

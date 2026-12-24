@@ -63,7 +63,7 @@ export function createShoe(rules, { rng = Math.random, cards } = {}) {
     cards: deck,
     pos: 0,
     seenCards: [], // cards the player has SEEN this shoe (for counting): appended as revealed, cleared on reshuffle
-    cutIndex: pickCutIndex(deck.length, penetration, randomCutCard, rng, numberOfDecks),
+    cutIndex: pickCutIndex(deck.length, penetration, randomCutCard, rng),
     rng,
     numberOfDecks,
     penetration,
@@ -72,27 +72,25 @@ export function createShoe(rules, { rng = Math.random, cards } = {}) {
   };
 }
 
-// The fraction of the shoe at which the "last third" begins — the shallowest a
-// random cut card may land.
+// The fraction of the shoe at which the "last third" begins — normally the
+// shallowest a random cut card may land.
 const LAST_THIRD = 2 / 3;
 
 // Reserve for ordinary rounds at every deck count. Exceptional long split
 // rounds still have the engine's atomic void/refund recovery as a safety net.
 const MIN_REMAINING = 20;
 
-/** Pick a fixed/random cut, then pull it forward to preserve the reserve.
+/** Pick the cut: the deepest point that preserves the reserve, or a random one
+ * from the last third down to there. One deck's reserve starts before its last
+ * third does, so there the random range starts at the halfway point instead.
  * Short injected test shoes retain their requested penetration. */
-function pickCutIndex(length, penetration, randomCutCard, rng, numberOfDecks) {
-  const deep = Math.floor(length * penetration);
-  let cut = deep;
-  if (randomCutCard) {
-    const lo = Math.floor(length * LAST_THIRD);
-    cut = deep <= lo ? deep : lo + Math.floor(rng() * (deep - lo + 1)); // random in [lo, deep]
-  }
-  if (length > MIN_REMAINING) {
-    cut = Math.min(cut, length - MIN_REMAINING);
-  }
-  return cut;
+function pickCutIndex(length, penetration, randomCutCard, rng) {
+  let deep = Math.floor(length * penetration);
+  if (length > MIN_REMAINING) deep = Math.min(deep, length - MIN_REMAINING);
+  if (!randomCutCard) return deep;
+  const lastThird = Math.floor(length * LAST_THIRD);
+  const lo = lastThird < deep ? lastThird : Math.floor(length / 2);
+  return deep <= lo ? deep : lo + Math.floor(rng() * (deep - lo + 1)); // random in [lo, deep]
 }
 
 /**
@@ -102,7 +100,7 @@ function pickCutIndex(length, penetration, randomCutCard, rng, numberOfDecks) {
  */
 export function setRandomCutCard(shoe, on) {
   shoe.randomCutCard = on;
-  shoe.cutIndex = pickCutIndex(shoe.cards.length, shoe.penetration, on, shoe.rng, shoe.numberOfDecks);
+  shoe.cutIndex = pickCutIndex(shoe.cards.length, shoe.penetration, on, shoe.rng);
   return shoe;
 }
 
@@ -142,12 +140,6 @@ export function reshuffle(shoe) {
   shoe.seenCards = []; // a fresh shoe — the running count starts over
   // Re-pick the cut so each fresh shoe gets a new random cut card (a no-op for
   // the fixed-penetration cut when randomCutCard is off).
-  shoe.cutIndex = pickCutIndex(
-    shoe.cards.length,
-    shoe.penetration,
-    shoe.randomCutCard,
-    shoe.rng,
-    shoe.numberOfDecks
-  );
+  shoe.cutIndex = pickCutIndex(shoe.cards.length, shoe.penetration, shoe.randomCutCard, shoe.rng);
   return shoe;
 }

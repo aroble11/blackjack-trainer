@@ -86,9 +86,16 @@ describe('runSimulation — robust across configs', () => {
     }, 60000);
   }
 
+  it.each([1, 2])('is quick enough to use with %i deck(s)', (numberOfDecks) => {
+    // The default timeout is the check: solving each hand from scratch took
+    // about a quarter of a second per session.
+    const r = runSimulation(withRules({ shoe: { numberOfDecks } }), { system: 'flat', sessions: 200, handsPerSession: 100, seed: 4 });
+    expect(r.count).toBe(200);
+  });
+
   it('completes a deep-penetration single-deck run with finite-deck decisions', () => {
-    // The reserve/recovery engine is shared with live play. Keep finite-deck
-    // integration samples small; statistical comparisons use the fast 6D model.
+    // The reserve/recovery engine is shared with live play. Statistical
+    // comparisons use the fast 6D model.
     const extreme = withRules({ shoe: { numberOfDecks: 1, penetration: 0.9 } });
     const r = runSimulation(extreme, { system: 'martingale', sessions: 8, handsPerSession: 12, seed: 3 });
     expect(r.count).toBe(8);

@@ -122,16 +122,6 @@ export function rebuildShoe(g) {
   g.justReshuffled = true;
 }
 
-/** Abandon any round in progress and return to betting. Stakes already
- * committed (the initial bet, plus any double/split/insurance) are NOT
- * refunded — the hand is forfeited as a loss. Used when a deck-count change
- * forces an immediate shoe rebuild mid-hand: the cards in play can't survive a
- * reshuffle, so the hand is dropped. Resets the same state as nextRound(); the
- * difference is purely that no settlement credited the bankroll first. */
-export function abandonRound(g) {
-  return nextRound(g);
-}
-
 // ── dealing ─────────────────────────────────────────────────────────────────
 function dealRound(g) {
   if (!canDeal(g)) throw new Error('Cannot deal: invalid bet or wrong phase.');
@@ -444,7 +434,7 @@ function splitRound(g) {
   sibling.cards.push(rightCard); // right hand's second card
   markSeen(g, leftCard, rightCard); // the moved card was already counted at the deal
 
-  if (splittingAces && !g.rules.player.hitSplitAces) {
+  if (splittingAces) {
     hand.done = true;
     sibling.done = true;
     advanceHand(g); // skips both done ace hands -> next hand or dealer

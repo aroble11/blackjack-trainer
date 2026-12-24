@@ -5,7 +5,7 @@ import { createGame, Phase } from './engine/game.js';
 import { setupPwa } from './pwa.js';
 import { setupInstall } from './install.js';
 import { mount } from './ui/controls.js';
-import { loadPersisted, savePersisted } from './persistence/persist.js';
+import { loadPersisted, savePersisted, restoredBankroll } from './persistence/persist.js';
 import { setMuted } from './assets/sound.js';
 import { setVibration } from './assets/haptics.js';
 import { applyAppearance } from './assets/theme.js';
@@ -45,9 +45,7 @@ async function start() {
   const game = createGame(RULES);
 
   // Restore the bankroll from a previous session, if any.
-  if (persisted && Number.isSafeInteger(persisted.bankrollCents) && persisted.bankrollCents >= 0) {
-    game.bankrollCents = persisted.bankrollCents;
-  }
+  game.bankrollCents = restoredBankroll(persisted, settings.startingAmount) ?? game.bankrollCents;
 
   // Settings save immediately; the bankroll only saves at a stable point (between
   // rounds), so an interrupted hand is voided — not charged — on reload.
@@ -56,7 +54,12 @@ async function start() {
     if (game.phase === Phase.Betting || game.phase === Phase.RoundOver) {
       stableBankroll = game.bankrollCents;
     }
-    return savePersisted({ bankrollCents: stableBankroll, settings, stats });
+    const startingAmount = game.rules.table.startingBankroll;
+    return savePersisted({ bankrollCents: stableBankroll, startingAmount, settings, stats }).then((saved) => {
+      if (saved !== !!options.saveFailed) return;
+      options.saveFailed = !saved; // say so on the table, or clear the notice
+      view?.refresh();
+    });
   };
 
   const stats = normalizeStats(persisted?.stats);

@@ -4,6 +4,10 @@
  * Stand/hit/double enumerate without replacement and condition every player
  * draw on the reserved hole card not completing blackjack. Split values use
  * the explicit hand-count approximation described in docs/strategy-model.md.
+ *
+ * Two things keep it fast enough to run on a tap. The dealer's possible hands
+ * are listed once per upcard (dealerTree) and only re-weighted for the cards
+ * left, and every hand against the same upcard shares one table of answers.
  */
 import { cardValue } from '../engine/cards.js';
 import { handValue } from '../engine/hand.js';
@@ -15,6 +19,82 @@ const index = (card) => card.rank === 'A' ? 0 : cardValue(card) - 1;
 const keyOf = (counts) => String.fromCharCode(...counts.map((n) => n + 35));
 const answerCache = new Map();
 
+/** The hole card a completed peek rules out: a ten under an Ace, an Ace under a ten. */
+const forbiddenHole = (up) => up === 11 ? 9 : up === 10 ? 0 : -1;
+
+/**
+ * Every hand the dealer can finish with from an upcard, as a set of cards (the
+ * order they came in is only counted, in `ways`). Sets sharing a prefix share
+ * the multiplications, so they are stored as a tree flattened in visiting order:
+ * node i adds one card of rank[i], the copies[i]-th of that rank after the
+ * first, at depth[i]; skip[i] is the next node outside its branch. ways[i] is 0
+ * for a set that is only a step towards longer ones, else outcome[i] says how
+ * the hand ends: 0–4 for 17–21, 5 for a bust.
+ */
+function dealerTree(up, hitsSoft17, decks) {
+  const finished = new Map();
+  let level = new Map([['', { cards: [], total: up, soft: up === 11, ways: 1 }]]);
+  for (let drawn = 0; level.size; drawn++) {
+    const next = new Map();
+    for (const { cards, total, soft, ways } of level.values()) {
+      for (let r = 0; r < 10; r++) {
+        if (drawn === 0 && r === forbiddenHole(up)) continue;
+        if (cards.filter((c) => c === r).length >= decks * (r === 9 ? 16 : 4)) continue;
+        const hand = addCard(total, soft, values[r]);
+        const done = hand.total >= 17 && !(hand.total === 17 && hand.soft && hitsSoft17);
+        const set = [...cards, r].sort((a, b) => a - b);
+        const into = done ? finished : next;
+        const entry = into.get(set.join());
+        if (entry) entry.ways += ways;
+        else into.set(set.join(), { cards: set, ...hand, ways });
+      }
+    }
+    level = next;
+  }
+  const rank = [], copies = [], depth = [], ways = [], outcome = [], skip = [];
+  const root = { children: new Map() };
+  for (const { cards, total, ways: n } of finished.values()) {
+    let node = root;
+    for (const r of cards) {
+      if (!node.children.has(r)) node.children.set(r, { children: new Map(), ways: 0, outcome: 0 });
+      node = node.children.get(r);
+    }
+    node.ways = n;
+    node.outcome = total > 21 ? 5 : total - 17;
+  }
+  (function flatten(node, d, parentRank, parentCopies) {
+    for (const [r, child] of node.children) {
+      const i = rank.length;
+      const c = r === parentRank ? parentCopies + 1 : 0;
+      rank.push(r); copies.push(c); depth.push(d); ways.push(child.ways); outcome.push(child.outcome); skip.push(0);
+      flatten(child, d + 1, r, c);
+      skip[i] = rank.length;
+    }
+  })(root, 1, -1, 0);
+  return { size: rank.length, maxDepth: Math.max(...depth), rank: Uint8Array.from(rank), copies: Uint8Array.from(copies),
+    depth: Uint8Array.from(depth), ways: Float64Array.from(ways), outcome: Uint8Array.from(outcome), skip: Uint32Array.from(skip) };
+}
+
+// One table per upcard and dealer rule: the tree, plus the dealer odds and
+// stand/hit values already worked out, keyed by the cards left.
+const tables = new Map();
+const MAX_ENTRIES = 60000;
+
+function tableFor(up, rules) {
+  const decks = rules.shoe.numberOfDecks;
+  const hitsSoft17 = !!rules.dealer.hitsSoft17;
+  const key = [decks, hitsSoft17, rules.payouts.regularWin, up].join();
+  let table = tables.get(key);
+  if (!table) {
+    // A different game (deck count or rule) makes the old tables dead weight.
+    if (tables.size >= 20) tables.clear();
+    table = { tree: dealerTree(up, hitsSoft17, decks), odds: new Map(), plays: new Map() };
+    tables.set(key, table);
+  }
+  if (table.odds.size + table.plays.size > MAX_ENTRIES) { table.odds.clear(); table.plays.clear(); }
+  return table;
+}
+
 export function finiteDeckEVs(cards, upcard, rules, context = {}) {
   const cacheKey = JSON.stringify([cards.map(index).sort(), index(upcard), rules.shoe.numberOfDecks,
     rules.dealer.hitsSoft17, rules.player, rules.payouts.regularWin, context.fromSplit, context.splitBudget]);
@@ -23,46 +103,35 @@ export function finiteDeckEVs(cards, upcard, rules, context = {}) {
   for (const card of [...cards, upcard]) counts[index(card)]--;
   if (counts.some((n) => n < 0)) throw new Error('Hand exceeds the configured finite deck composition.');
   const up = cardValue(upcard);
-  const forbidden = up === 11 ? 9 : up === 10 ? 0 : -1;
-  const dealerMemo = new Map();
-  const playerMemo = new Map();
+  const forbidden = forbiddenHole(up);
+  const { tree, odds, plays } = tableFor(up, rules);
   const win = rules.payouts.regularWin;
   const sum = () => counts.reduce((a, b) => a + b, 0);
 
-  function dealer(total, soft, n) {
-    const terminal = total > 21 ? 5 : total >= 17 &&
-      !(total === 17 && soft && rules.dealer.hitsSoft17) ? total - 17 : -1;
-    if (terminal >= 0) { const d = [0, 0, 0, 0, 0, 0]; d[terminal] = 1; return d; }
-    const key = `${total}:${+soft}:${keyOf(counts)}`;
-    if (dealerMemo.has(key)) return dealerMemo.get(key);
-    const d = [0, 0, 0, 0, 0, 0];
-    for (let i = 0; i < 10; i++) {
-      if (!counts[i]) continue;
-      const p = counts[i] / n;
-      counts[i]--;
-      const next = addCard(total, soft, values[i]);
-      const sub = dealer(next.total, next.soft, n - 1);
-      counts[i]++;
-      for (let j = 0; j < 6; j++) d[j] += p * sub[j];
-    }
-    dealerMemo.set(key, d);
-    return d;
-  }
-
+  /** The dealer's final-hand odds with the current cards left: [17, 18, 19, 20, 21, bust]. */
   function distribution() {
+    const key = keyOf(counts);
+    const known = odds.get(key);
+    if (known) return known;
+    const { size, maxDepth, rank, copies, depth, ways, outcome, skip } = tree;
+    // ways × (cards left of each rank, counting down) ÷ (cards left, counting down)
+    const product = new Float64Array(maxDepth + 1);
+    const scale = new Float64Array(maxDepth + 1);
     const n = sum();
-    const allowed = n - (counts[forbidden] ?? 0);
-    const d = [0, 0, 0, 0, 0, 0];
-    for (let i = 0; i < 10; i++) {
-      if (i === forbidden || !counts[i]) continue;
-      const p = counts[i] / allowed;
-      counts[i]--;
-      const start = addCard(up, up === 11, values[i]);
-      const sub = dealer(start.total, start.soft, n - 1);
-      counts[i]++;
-      for (let j = 0; j < 6; j++) d[j] += p * sub[j];
+    product[0] = 1;
+    scale[1] = 1 / (n - (counts[forbidden] ?? 0));
+    for (let d = 2; d <= maxDepth; d++) scale[d] = scale[d - 1] / (n - d + 1);
+    const dist = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < size;) {
+      const left = counts[rank[i]] - copies[i];
+      if (left <= 0) { i = skip[i]; continue; }
+      const d = depth[i];
+      const p = product[d] = product[d - 1] * left;
+      if (ways[i]) dist[outcome[i]] += ways[i] * p * scale[d];
+      i++;
     }
-    return d;
+    odds.set(key, dist);
+    return dist;
   }
 
   function stand(total) {
@@ -89,29 +158,27 @@ export function finiteDeckEVs(cards, upcard, rules, context = {}) {
     return ev;
   }
 
+  /** The better of standing and hitting on, and each on its own. */
   function play(total, soft) {
-    if (total > 21) return { stand: -1, hit: -1, double: -2 };
+    if (total > 21) return { stand: -1, hit: -1 };
     const key = `${total}:${+soft}:${keyOf(counts)}`;
-    if (playerMemo.has(key)) return playerMemo.get(key);
-    const stay = stand(total);
-    let doubled = 0;
-    const hit = total === 21 ? -1 : drawValue((v) => {
+    if (plays.has(key)) return plays.get(key);
+    const result = { stand: stand(total), hit: total === 21 ? -1 : drawValue((v) => {
       const next = addCard(total, soft, v);
       const sub = play(next.total, next.soft);
-      // Same draw probabilities for hit and double; doubling terminates now.
       return Math.max(sub.stand, sub.hit);
-    });
-    doubled = 2 * drawValue((v) => stand(addCard(total, soft, v).total));
-    const result = { stand: stay, hit, double: doubled };
-    playerMemo.set(key, result);
+    }) };
+    plays.set(key, result);
     return result;
   }
+
+  const doubled = (total, soft) => 2 * drawValue((v) => stand(addCard(total, soft, v).total));
 
   const { total, soft } = handValue(cards);
   const evs = { ...play(total, soft) };
   const dealerDist = Object.fromEntries(distribution().map((p, i) => [i === 5 ? 'bust' : 17 + i, p]));
-  if (cards.length !== 2 || !doubleAllowedForTotal(total, soft, rules) ||
-      (context.fromSplit && !rules.player.doubleAfterSplit)) delete evs.double;
+  if (cards.length === 2 && doubleAllowedForTotal(total, soft, rules) &&
+      (!context.fromSplit || rules.player.doubleAfterSplit)) evs.double = doubled(total, soft);
 
   const budget = context.splitBudget ?? rules.player.maxSplitHands - (context.fromSplit ? 2 : 1);
   if (cards.length === 2 && cardValue(cards[0]) === cardValue(cards[1]) && rules.player.splitAllowed && budget > 0) {
@@ -128,7 +195,7 @@ export function finiteDeckEVs(cards, upcard, rules, context = {}) {
         const next = addCard(pair, pair === 11, v);
         const sub = pair === 11 ? { stand: stand(next.total) } : play(next.total, next.soft);
         const keep = (pair === 11 ? sub.stand : Math.max(sub.stand, sub.hit,
-          rules.player.doubleAfterSplit && doubleAllowedForTotal(next.total, next.soft, rules) ? sub.double : -Infinity)) + rest;
+          rules.player.doubleAfterSplit && doubleAllowedForTotal(next.total, next.soft, rules) ? doubled(next.total, next.soft) : -Infinity)) + rest;
         return v === pair && pair !== 11 && remaining > 0
           ? Math.max(keep, splitHands(pending + 1, remaining - 1)) : keep;
       });

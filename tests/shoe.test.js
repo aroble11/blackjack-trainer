@@ -160,13 +160,22 @@ describe('single-deck reshuffle floor', () => {
     expect(shoe.cutIndex).toBe(FLOOR_CUT); // floor(52*0.9)=46 pulled back to 32
   });
 
-  it('applies even with the random cut card on', () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      const shoe = createShoe(
-        { shoe: { numberOfDecks: 1, penetration: 0.9, randomCutCard: true } },
-        { rng: mulberry32(seed) }
-      );
-      expect(shoe.cutIndex).toBe(FLOOR_CUT); // random range [34,46] is deeper, so capped to 32
+  it('the random cut card stays random within the reserve, on one and two decks', () => {
+    // [decks, shallowest, deepest]: one deck's reserve starts before its last
+    // third, so its range starts at the halfway point.
+    for (const [numberOfDecks, lo, deep] of [[1, 26, FLOOR_CUT], [2, 69, 104 - 20]]) {
+      const hits = new Map();
+      for (let seed = 1; seed <= 400; seed++) {
+        const { cutIndex } = createShoe(
+          { shoe: { numberOfDecks, penetration: 0.9, randomCutCard: true } },
+          { rng: mulberry32(seed) }
+        );
+        hits.set(cutIndex, (hits.get(cutIndex) ?? 0) + 1);
+      }
+      expect(Math.min(...hits.keys())).toBe(lo);
+      expect(Math.max(...hits.keys())).toBe(deep);
+      // No position stands out: none comes up at twice its fair share.
+      expect(Math.max(...hits.values())).toBeLessThan((2 * 400) / (deep - lo + 1));
     }
   });
 

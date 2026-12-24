@@ -103,7 +103,8 @@ export function listStrategies() {
  * Kevin's strategy: count-dependent, so it is code (kevin.js) rather than a
  * chart. Hands his notes don't cover (soft hands, doubles, splits, surrender)
  * come back as a flagged fallback to the computed basic strategy, exactly like
- * an uncovered chart cell. `context.kevinCount` is his running count (0 if absent).
+ * an uncovered chart cell. `context.kevinCount` is his running count (0 if absent);
+ * `context.hideCount` keeps that number out of the note while the count quiz is on.
  */
 function recommendKevin(cards, upcard, rules, context) {
   const basic = bestAction(cards, upcard, rules, context);
@@ -112,7 +113,7 @@ function recommendKevin(cards, upcard, rules, context) {
   const meta = { strategyId: KEVIN_ID, label: KEVIN_LABEL, isUserDefined: true };
   if (rule === 'basic') return { ...basic, ...meta, fallback: true };
   const { total, soft } = handValue(cards);
-  return { action, total, soft, ...meta, note: kevinNote(rule, running), fallback: false };
+  return { action, total, soft, ...meta, note: kevinNote(rule, context.hideCount ? null : running), fallback: false };
 }
 
 // ── the chart interpreter ────────────────────────────────────────────────────

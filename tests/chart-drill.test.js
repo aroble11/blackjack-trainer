@@ -37,6 +37,13 @@ describe('generated strategy chart', () => {
     expect(h17.hard[11][col('A')]).toBe('Dh');
   });
 
+  it('names the best play left when surrender is not available, splitting included', () => {
+    const rules = { player: { surrender: 'late' }, dealer: { hitsSoft17: true } };
+    expect(strategyChart(withRules(rules)).pairs['8'][col('A')]).toBe('Rp');
+    const noSurrender = withRules({ ...rules, player: { surrender: 'none' } });
+    expect(strategyChart(noSurrender).pairs['8'][col('A')]).toBe('P');
+  });
+
   it('agrees with the live hint for 6-deck rules, cell by cell', () => {
     const ACTION = { H: 'hit', S: 'stand', P: 'split', Dh: 'double', Ds: 'double', Rh: 'surrender', Rs: 'surrender' };
     const toCard = (r, s) => ({ rank: r, suit: s });

@@ -1,4 +1,4 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { bestAction } from '../src/teaching/advisor.js';
 import { finiteDeckEVs } from '../src/teaching/finite-deck.js';
 import { parseCards, parseCard } from '../src/engine/cards.js';
@@ -23,6 +23,22 @@ it.each(anchors)('matches published %i-deck EVs for %j vs %s', (decks, cards, up
   expect(Object.values(result.dealerDist).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
   expect(result.model).toBe('finite');
 }, 30000);
+
+it('gives the same answer whichever hands and rules were solved before it', async () => {
+  const solve = (fn, cards, up, soft17) =>
+    fn(parseCards(cards), parseCard(up), withRules({ shoe: { numberOfDecks: 1 }, dealer: { hitsSoft17: soft17 } })).evs;
+  const warm = finiteDeckEVs;
+  for (const [cards, up] of [[['8S', '8H'], '6D'], [['AS', '6H'], '6D'], [['2S', '3H', '4D'], '6C']]) {
+    solve(warm, cards, up, true); solve(warm, cards, up, false);
+  }
+  for (const soft17 of [true, false]) {
+    vi.resetModules();
+    const { finiteDeckEVs: cold } = await import('../src/teaching/finite-deck.js');
+    const fresh = solve(cold, ['4S', '5H'], '6D', soft17);
+    const shared = solve(warm, ['4S', '5H'], '6D', soft17);
+    for (const a of ['stand', 'hit', 'double']) expect(shared[a]).toBeCloseTo(fresh[a], 12);
+  }
+});
 
 // The multi-deck advisor uses a fast model; the exact solver is the reference for
 // the soft doubles close enough for that model to get wrong.

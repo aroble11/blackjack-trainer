@@ -208,7 +208,7 @@ Blackjack Trainer is an **offline practice app for blackjack**, built to be inst
 - **Triggering action:** Flip the "Cut card" switch in Settings.
 - **Screen/component:** `renderSettingsPanel()` [render.js](src/ui/render.js); `toggleCutCard` handler [controls.js](src/ui/controls.js); cut math in `pickCutIndex`/`setRandomCutCard` [shoe.js](src/engine/shoe.js).
 - **Data used/changed:** `settings.randomCutCard` and the live `game.rules.shoe.randomCutCard`, saved immediately; re-picks the current shoe's `cutIndex`.
-- **Expected result:** When on, each shoe's reshuffle point is a random position in the last third (capped at the `penetration` depth so a card buffer always remains). The reshuffle still fires between rounds via the normal Reshuffle Announcement — bankroll unchanged, card count reset. When off, the shoe is dealt deep to the `penetration` point. Grayed out under a continuous shuffler.
+- **Expected result:** When on, each shoe's reshuffle point is a random position in the last third, or the second half with one deck (capped at the `penetration` depth, and always leaving at least 20 cards). The reshuffle still fires between rounds via the normal Reshuffle Announcement — bankroll unchanged, card count reset. When off, the shoe is dealt deep to the `penetration` point. Grayed out under a continuous shuffler.
 - **Related features:** Reshuffle Announcement, Live Hi-Lo Count.
 
 ### Vibration and Keep Screen On
@@ -232,7 +232,7 @@ Blackjack Trainer is an **offline practice app for blackjack**, built to be inst
 - **Purpose:** Audio feedback for chips, dealing, shuffling, and round outcomes.
 - **Triggering action:** Automatic, on the corresponding action.
 - **Screen/component:** [src/assets/sound.js](src/assets/sound.js), triggered from [controls.js:275-294](src/ui/controls.js).
-- **Expected result:** Distinct synthesized tones for chip placement, dealing a card, shuffling, winning, losing, and pushing. All sounds are generated in-browser (no audio files) and the audio system unlocks itself on the player's first tap (required for iPhones).
+- **Expected result:** Distinct synthesized tones for chip placement, dealing a card, shuffling, winning, losing, and pushing. The result sound follows the round's net money, so split hands that cancel out, or a loss covered by insurance, sound like a push. All sounds are generated in-browser (no audio files) and the audio system unlocks itself on the player's first tap (required for iPhones).
 
 ### Shoe Deck Visual
 - **Purpose:** A visual sense of how much of the shoe is left to play.
@@ -242,7 +242,7 @@ Blackjack Trainer is an **offline practice app for blackjack**, built to be inst
 
 ### Reshuffle Announcement
 - **Purpose:** Make a shoe reshuffle visible and deliberate rather than an invisible cut.
-- **Triggering action:** Automatic, when the shoe hits its cut point on Deal (the fixed penetration depth, or a random spot in the last third if the Cut Card setting is on), or when the deck count changes in Settings.
+- **Triggering action:** Automatic, when the shoe hits its cut point on Deal (the fixed penetration depth, or the random spot if the Cut Card setting is on), or when the deck count changes in Settings.
 - **Screen/component:** `renderReshuffleOverlay()` [render.js:331-335](src/ui/render.js); pacing in [controls.js:59-81, 175-193](src/ui/controls.js).
 - **Expected result:** A 2-second "RESHUFFLE" overlay plus a shuffle sound, during which input is paused, before the new shoe is ready.
 

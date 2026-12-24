@@ -79,7 +79,7 @@ export function splitEV(pairValue, dealerDist, rules, memo, splitBudget = rules.
   for (const { v, p } of DRAW) {
     const hand = handFromValues([pairValue, v]);
     let ev;
-    if (isAces && !rules.player.hitSplitAces) {
+    if (isAces) {
       ev = standEV(hand.total, dealerDist); // one card only on split aces
     } else {
       ev = optimalEV(hand.total, hand.soft, dealerDist, memo);

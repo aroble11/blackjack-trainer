@@ -4,7 +4,6 @@ import {
   RANKS,
   cardValue,
   isAce,
-  isTenValue,
   cardLabel,
   parseCard,
   parseCards,
@@ -21,12 +20,9 @@ describe('cards', () => {
     expect(cardValue({ rank: 'A', suit: '♦' })).toBe(11);
   });
 
-  it('identifies aces and 10-valued cards', () => {
+  it('identifies aces', () => {
     expect(isAce(parseCard('AS'))).toBe(true);
     expect(isAce(parseCard('KS'))).toBe(false);
-    expect(isTenValue(parseCard('KS'))).toBe(true);
-    expect(isTenValue(parseCard('10D'))).toBe(true);
-    expect(isTenValue(parseCard('9D'))).toBe(false);
   });
 
   it('has 13 ranks and 4 suits', () => {

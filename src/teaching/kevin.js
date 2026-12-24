@@ -56,8 +56,9 @@ export function kevinAction(cards, upcard, basicAction, running = 0, cutoff = KE
 
 const fmtCount = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 
-/** The one-line "why" shown under a Kevin hint. */
+/** The one-line "why" shown under a Kevin hint. Pass null to leave the count out (the count quiz is on). */
 export function kevinNote(rule, running = 0, cutoff = KEVIN_STRATEGY.countCutoff) {
+  const hidden = running === null;
   const count = `Kevin's count is ${fmtCount(running)}`;
   switch (rule) {
     case 'stand17':
@@ -67,11 +68,11 @@ export function kevinNote(rule, running = 0, cutoff = KEVIN_STRATEGY.countCutoff
     case 'standVsLow':
       return 'Kevin stands on 12 or more against a dealer 2–6.';
     case 'hit12Cold':
-      return `${count} (cold: +${cutoff} or more, lots of low cards left), so Kevin hits 12 against a dealer 2 or 3.`;
+      return `${hidden ? `Kevin's count is +${cutoff} or more (cold, lots of low cards left)` : `${count} (cold: +${cutoff} or more, lots of low cards left)`}, so Kevin hits 12 against a dealer 2 or 3.`;
     case 'standHot':
-      return `${count} (hot: −${cutoff} or less, lots of high cards left), so Kevin stands on 12–16 against a dealer 7 or higher.`;
+      return `${hidden ? `Kevin's count is −${cutoff} or less (hot, lots of high cards left)` : `${count} (hot: −${cutoff} or less, lots of high cards left)`}, so Kevin stands on 12–16 against a dealer 7 or higher.`;
     case 'hitVsHigh':
-      return `Kevin hits 12–16 against a dealer 7 or higher until 17. ${count}; he would stand only at −${cutoff} or less.`;
+      return `Kevin hits 12–16 against a dealer 7 or higher until 17. ${hidden ? 'He would stand only when his count is' : `${count}; he would stand only at`} −${cutoff} or less.`;
     default:
       return '';
   }

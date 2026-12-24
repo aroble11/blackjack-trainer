@@ -102,6 +102,14 @@ describe("Kevin's play rules", () => {
     expect(kevinNote('standHot', -13)).toContain('−13');
     expect(kevinNote('hit12Cold', 14)).toContain('+14');
   });
+
+  it('leaves the count out of the note when it is hidden (count quiz)', () => {
+    for (const rule of ['standHot', 'hit12Cold', 'hitVsHigh']) {
+      const note = kevinNote(rule, null);
+      expect(note).toMatch(/count is [+−]12 or (more|less)/); // his threshold, not the count
+      expect(note).not.toMatch(/null|NaN|count is [+−]?\d+[;.]/);
+    }
+  });
 });
 
 describe("recommend('kevin')", () => {

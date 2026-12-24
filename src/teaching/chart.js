@@ -8,6 +8,7 @@
  *   H  hit           S  stand          P  split
  *   Dh double, else hit                Ds double, else stand
  *   Rh surrender, else hit             Rs surrender, else stand
+ *   Rp surrender, else split
  */
 
 import { parseCards, parseCard } from '../engine/cards.js';
@@ -15,6 +16,7 @@ import { bestAction } from './advisor.js';
 
 export const UPCARDS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
 const UP_CODE = { 10: 'T' };
+const FALLBACK = { hit: 'h', stand: 's', split: 'p' };
 
 /** A two-card, non-pair hand for each hard total 5–17 (8 and under always hit). */
 const HARD = {
@@ -32,7 +34,8 @@ const hand = (a, b) => parseCards([toCard(a, 'S'), toCard(b, 'H')]);
 export function cellCode(cards, upRank, rules) {
   const up = parseCard(toCard(upRank, 'D'));
   const { action, evs } = bestAction(cards, up, rules);
-  const fallback = () => (evs.hit >= evs.stand ? 'h' : 's');
+  // The chart letter of the best play among these (skipping any the rules forbid).
+  const fallback = (...plays) => FALLBACK[plays.filter((a) => evs[a] !== undefined).reduce((a, b) => (evs[b] > evs[a] ? b : a))];
   switch (action) {
     case 'hit':
       return 'H';
@@ -41,9 +44,9 @@ export function cellCode(cards, upRank, rules) {
     case 'split':
       return 'P';
     case 'double':
-      return 'D' + fallback();
+      return 'D' + fallback('hit', 'stand');
     case 'surrender':
-      return 'R' + fallback();
+      return 'R' + fallback('hit', 'stand', 'split');
     /* v8 ignore next 2 */
     default:
       return '?';
@@ -55,7 +58,7 @@ export function cellCode(cards, upRank, rules) {
  * each codes[] in UPCARDS order. Cached per rule set (the relevant rule fields).
  *
  * Always the multi-deck model: the exact finite-deck model the in-game hint uses
- * for 1–2 decks takes tens of seconds for a full chart, so those games get the
+ * for 1–2 decks would freeze a phone for a full chart, so those games get the
  * 3-deck chart and the chart screen says the live hint may differ on a few close
  * hands.
  */

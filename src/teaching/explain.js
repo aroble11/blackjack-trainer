@@ -13,6 +13,7 @@ export function explainAction(rec, dealerUpcard) {
   const up = dealerUpcard.rank;
   const bust = pct(dealerDist.bust);
   const bestPlay = Math.max(evs.stand, evs.hit, evs.double ?? -Infinity, evs.split ?? -Infinity);
+  const asOneHand = Math.max(evs.stand, evs.hit, evs.double ?? -Infinity);
 
   switch (action) {
     case 'stand':
@@ -20,9 +21,9 @@ export function explainAction(rec, dealerUpcard) {
     case 'hit':
       return `Hitting (EV ${fmtEV(evs.hit)}) beats standing (${fmtEV(evs.stand)}) — ${total} is too weak to stand against a ${up}.`;
     case 'double':
-      return `Doubling (EV ${fmtEV(evs.double)}) beats just hitting (${fmtEV(Math.max(evs.hit, evs.stand))}) — a strong spot to put out more money for one card.`;
+      return `Doubling (EV ${fmtEV(evs.double)}) beats ${evs.stand > evs.hit ? `standing (${fmtEV(evs.stand)})` : `just hitting (${fmtEV(evs.hit)})`} — a strong spot to put out more money for one card.`;
     case 'split':
-      return `Splitting (EV ${fmtEV(evs.split)}) beats playing the ${total} as one hand (${fmtEV(Math.max(evs.hit, evs.stand))}).`;
+      return `Splitting (EV ${fmtEV(evs.split)}) beats playing the ${total} as one hand (${fmtEV(asOneHand)}).`;
     case 'surrender':
       return `${total} vs the dealer's ${up} loses too often to fight — forfeiting half (−0.50) beats playing on (best is ${fmtEV(bestPlay)}).`;
     default:

@@ -73,8 +73,8 @@ function renderStats(stats, ui) {
 
 // ── Chart ────────────────────────────────────────────────────────────────────
 
-const CELL_TEXT = { H: 'H', S: 'S', P: 'P', Dh: 'D', Ds: 'Ds', Rh: 'R', Rs: 'Rs' };
-const CELL_CLASS = { H: 'c-h', S: 'c-s', P: 'c-p', Dh: 'c-d', Ds: 'c-d', Rh: 'c-r', Rs: 'c-r' };
+const CELL_TEXT = { H: 'H', S: 'S', P: 'P', Dh: 'D', Ds: 'Ds', Rh: 'R', Rs: 'Rs', Rp: 'Rp' };
+const CELL_CLASS = { H: 'c-h', S: 'c-s', P: 'c-p', Dh: 'c-d', Ds: 'c-d', Rh: 'c-r', Rs: 'c-r', Rp: 'c-r' };
 
 function chartTable(title, rows, label, codes) {
   const head = UPCARDS.map((u) => `<th scope="col">${u}</th>`).join('');
@@ -99,7 +99,7 @@ function renderChart(rules) {
     }${rules.player.doubleAfterSplit ? ', double after split' : ''}${rules.player.surrender !== 'none' ? ', surrender' : ''}. Columns are the dealer's upcard.</p>
     <div class="chart-legend">
       <span class="c-h">H hit</span><span class="c-s">S stand</span><span class="c-d">D double (else hit)</span>
-      <span class="c-d">Ds double (else stand)</span><span class="c-p">P split</span><span class="c-r">R / Rs surrender (else hit / stand)</span>
+      <span class="c-d">Ds double (else stand)</span><span class="c-p">P split</span><span class="c-r">R / Rs / Rp surrender (else hit / stand / split)</span>
     </div>
     ${chartTable('Hard totals', HARD_ROWS.filter((t) => t >= 8), (t) => (t === 8 ? '≤8' : t), chart.hard)}
     <p class="sim-caption">Hard 18 and up: always stand.</p>

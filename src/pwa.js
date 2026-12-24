@@ -16,7 +16,12 @@ export function setupPwa(state, refresh) {
     onRegisteredSW(_url, registration) {
       if (registration?.active) { state.ready = true; refresh(); }
       const check = () => registration?.update().catch(() => {});
-      state.check = check;
+      // For the Settings button: what the check found (see UPDATE_STATUS in render.js).
+      state.check = async () => {
+        if (!registration) return 'unavailable';
+        try { await registration.update(); } catch { return 'failed'; }
+        return registration.installing || registration.waiting ? 'found' : 'current';
+      };
       window.addEventListener('online', check);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') check();

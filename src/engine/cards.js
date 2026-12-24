@@ -13,7 +13,6 @@ export const SUITS = ['♠', '♥', '♦', '♣'];
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
 const SUIT_BY_LETTER = { S: '♠', H: '♥', D: '♦', C: '♣' };
-const RED_SUITS = new Set(['♥', '♦']);
 
 /**
  * Blackjack value of a single card. Aces are returned as 11 here; hand.js is
@@ -27,15 +26,6 @@ export function cardValue(card) {
 
 export function isAce(card) {
   return card.rank === 'A';
-}
-
-/** True for any 10-valued card (10, J, Q, K) — used for split-by-value. */
-export function isTenValue(card) {
-  return cardValue(card) === 10;
-}
-
-export function isRed(card) {
-  return RED_SUITS.has(card.suit);
 }
 
 /** Short label for display/debugging, e.g. "A♠", "10♥". */

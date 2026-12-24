@@ -15,7 +15,6 @@ import {
   resetBankroll,
   withinDoubleRestriction,
   deckCountChanged,
-  abandonRound,
   rebuildShoe,
   Phase,
 } from '../src/engine/game.js';
@@ -109,22 +108,6 @@ describe('deck-count change', () => {
 
     r.shoe.numberOfDecks = 6;
     expect(deckCountChanged(g)).toBe(false);
-  });
-
-  it('abandonRound forfeits an in-progress hand (no refund) and returns to betting', () => {
-    const g = gameWith(['10S', '7H', '9D', '5C']); // P19 vs D 12 — no naturals, stays mid-hand
-    setBet(g, 500);
-    deal(g);
-    expect(g.phase).toBe(Phase.PlayerTurn);
-    const bankrollMidHand = g.bankrollCents; // stake already deducted at deal
-    expect(bankrollMidHand).toBe(START - 500);
-
-    abandonRound(g);
-
-    expect(g.phase).toBe(Phase.Betting);
-    expect(g.playerHands).toHaveLength(0);
-    expect(g.dealerCards).toHaveLength(0);
-    expect(g.bankrollCents).toBe(bankrollMidHand); // forfeited — nothing credited back
   });
 
   it('rebuildShoe replaces the shoe at the configured deck count and flags justReshuffled', () => {

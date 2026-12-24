@@ -202,6 +202,7 @@ body {
    same horizontal margin as .count-bar, inset by the bar's inner padding so
    the text lines up under "Hi-Lo". */
 .rules-line {
+  position: relative; /* anchors the shoe graphic */
   margin: 0.35rem 0.25rem 0;
   padding: 0 0.7rem;
 }
@@ -294,9 +295,9 @@ body {
 
 /* ── deck stack visual ───────────────────────────────────────────────────── */
 .deck-stack-wrap {
-  position: absolute;
-  /* top is injected inline per-render (accounts for count-bar visibility) */
-  right: -0.5rem; /* right portion of card face bleeds slightly off screen */
+  position: absolute; /* from .rules-line, just under the count readout */
+  top: -0.6rem;
+  right: -1.5rem; /* right portion of card face bleeds slightly off screen */
   z-index: 2;
   pointer-events: none;
 }
@@ -760,6 +761,7 @@ body {
   font-weight: 700;
   text-align: center;
 }
+.prompt:has(~ .hint-fab) { padding-right: 2.9rem; } /* keep clear of the hint button */
 
 /* ── config notes (only shown if the guard found unsupported options) ─────── */
 .config-warnings {
@@ -904,6 +906,7 @@ body {
   .card-slot.dealt,
   .card-slot.flip,
   .bet-stack.grew .stack-chip:last-child,
+  .deck-stack-wrap[data-shuffling="true"] .deck-stack-svg,
   .result-overlay {
     animation: none;
   }

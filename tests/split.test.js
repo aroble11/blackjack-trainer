@@ -106,6 +106,15 @@ describe('double after split (DAS)', () => {
   });
 });
 
+describe('hitSplitAces (not supported)', () => {
+  it('still gives split aces one card each, as the startup warning says', () => {
+    const g = dealt(withRules({ player: { hitSplitAces: true } }), ['AS', '9H', 'AD', '7C', '5S', '6S', '2C', '9C']);
+    split(g);
+    expect(g.phase).toBe(Phase.RoundOver);
+    expect(g.playerHands.map((h) => h.cards.length)).toEqual([2, 2]);
+  });
+});
+
 describe('split gating', () => {
   it('is false for a non-pair', () => {
     const g = dealt(withRules(), ['8S', '9H', '9D', '5C']); // 8,9

@@ -6,8 +6,6 @@
 
 export const toCents = (dollars) => Math.round(dollars * 100);
 
-export const fromCents = (cents) => cents / 100;
-
 /**
  * Format cents as a dollar string with thousands separators:
  * 50000 -> "$500", 750 -> "$7.50", 102250 -> "$1,022.50". Negative input

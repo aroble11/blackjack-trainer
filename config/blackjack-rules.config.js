@@ -37,8 +37,8 @@ export const RULES = {
     penetration: 0.9,
 
     // If true, simulate a dealer's cut card: reshuffle at a random position in
-    // the last third of the shoe (capped at `penetration`) instead of always
-    // dealing deep. Toggleable in-app via Settings ("Cut card"). Only meaningful
+    // the last third of the shoe (the second half with 1 deck; capped at
+    // `penetration`) instead of always dealing deep. Toggleable in-app via Settings ("Cut card"). Only meaningful
     // when continuousShuffle is false.
     randomCutCard: false,
 
