@@ -35,7 +35,10 @@ describe('count quiz', () => {
     const root = { addEventListener: (n, fn) => { listeners[n] = fn; }, querySelector: () => null };
     const options = { settings: normalizeSettings({ countQuiz: true }, rules, []) };
     mount(root, g, options);
-    const click = (action, value) => listeners.click({ target: { closest: () => ({ dataset: { action, value } }) } });
+    const click = (action, value) => {
+      vi.advanceTimersByTime(500); // at a human pace: a double-tap after a deal is ignored
+      listeners.click({ target: { closest: () => ({ dataset: { action, value } }) } });
+    };
 
     click('chip', '500');
     for (let hand = 1; hand <= QUIZ_EVERY; hand++) {

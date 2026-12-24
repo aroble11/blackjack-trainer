@@ -25,7 +25,7 @@ the game, skim sections 1, 4, and 6-11.
    4.  The screen, at a glance
    5.  Playing a round: the actions
    6.  The basic-strategy advisor (the hint)
-   7.  Card counting (Hi-Lo)
+   7.  Card counting
    8.  The betting simulator
    9.  The rules this game uses
   10.  Changing the rules
@@ -66,10 +66,10 @@ sessions.
 
    3. SEE THE RESULT. The dealer reveals the hidden card and plays out their
       hand. A badge shows whether you Won, Lost, Pushed (tied), or hit Blackjack.
-      Tap NEXT HAND to play again.
+      Tap REBET & DEAL to play again at the same bet, or CHANGE BET.
 
-Stuck on a decision? Tap "Show basic-strategy hint" during your turn and the game
-will tell you the best play and explain it (see section 6).
+Stuck on a decision? Tap the 💡 lightbulb during your turn and the game will tell
+you the best play and explain it (see section 6).
 
 
 ==============================================================================
@@ -115,11 +115,12 @@ The game is one tall screen, built for a phone. Here is the table during your
 turn:
 
    +------------------------------------------------------------
-   |  $500    6D · S17 · 3:2    📊   🔊   ⚙️   ↺        <- top bar
+   |  $500                             📊   🔊   ⚙️      <- top bar
    +------------------------------------------------------------
    |  HI-LO   Running +2   True +0.6   5.4 decks         <- count
    +------------------------------------------------------------
-   |  DEALER  10                                  [deck]  <- shoe-depth
+   |  6D · S17 · 3:2                              [deck]  <- rules, shoe-depth
+   |  DEALER  10
    |     [ K♠ ]   [ ?? ]                       (hole card hidden)
    |
    |  YOU
@@ -131,19 +132,23 @@ turn:
 
 THE TOP BAR (always visible)
    $500 ........ Your bankroll (chips on hand), in gold at the top-left.
-   6D · S17 · 3:2  The rules in force, in shorthand:
-                    6D  = six decks      S17 = dealer stands on soft 17
-                    3:2 = blackjack payout (see section 9 for all the shorthand).
+   ↺ ........... Reset your bankroll to the starting amount. (Shown only while
+                 betting, between hands.)
+   🎓 .......... Opens the PRACTICE screen: stats, chart and drills (section 15).
+                 (Also shown only while betting.)
    📊 .......... Opens the BETTING SIMULATOR (section 8).
    🔊 / 🔇 ..... Mute or un-mute sound effects.
    ⚙️ .......... Opens the SETTINGS panel (section 11).
-   ↺ ........... Reset your bankroll to the starting amount. (Shown only while
-                 betting, between hands.)
 
 THE COUNT READOUT (just under the top bar)
-   The live Hi-Lo card count: Running count, True count, and how many decks are
-   left in the shoe. Green means the count favors you, red means it favors the
-   house. Full details in section 7. (You can turn this off in the config.)
+   The live card count: Running count, True count, and how many decks are left in
+   the shoe. Green means the count favors you, red means it favors the house.
+   Full details in section 7. (Settings → Display can hide it.)
+
+THE RULES LINE (under the count)
+   6D · S17 · 3:2  The rules in force, in shorthand:
+                    6D  = six decks      S17 = dealer stands on soft 17
+                    3:2 = blackjack payout (see section 9 for all the shorthand).
 
 THE SHOE-DEPTH VISUAL
    A small angled stack-of-cards graphic sits in the upper corner of the table. It
@@ -152,28 +157,35 @@ THE SHOE-DEPTH VISUAL
 
 THE TABLE
    DEALER row .. The dealer's cards and their total. During your turn one card is
-                 face-down ([ ?? ]) and no total is shown yet.
-   YOU row ..... Your hand(s): the cards, the total (e.g. "16", "soft 18", or
-                 "20 · bust"), and the chips wagered on that hand. After a split
+                 face-down ([ ?? ]) and the total counts only the card you can see.
+   YOU row ..... Your hand(s): the cards, the total (e.g. "16", "18 · soft", or
+                 "24 · bust"), and the chips wagered on that hand. After a split
                  you'll see both hands here side by side; the one you're playing is
                  highlighted. When a round ends, a result badge appears:
                  Win, Lose, Push, Blackjack!, or Surrender.
 
 THE CONTROLS (bottom; they change with the moment)
    While BETTING .... chip buttons, your bet stack, the bet amount, CLEAR, DEAL.
-   On a dealer Ace .. an insurance prompt: "Insure $X" or "No" (section 5).
+   On a dealer Ace .. an insurance prompt: "Insure $X" or "No" (section 5), with
+                      the 💡 hint button.
    During YOUR TURN . Stand / Split / Double / Hit in a row (greyed out when that
                       move isn't legal right now), the 💡 hint button (tap again
                       to hide the hint panel), and — only on your very first
                       decision on an unsplit hand — a separate round 🏳️ button
                       for Surrender.
-   After the ROUND .. a single NEXT HAND button.
+   After the ROUND .. CHANGE BET goes back to the chips; REBET $X & DEAL deals
+                      the next hand at the same bet in one tap (or for what you
+                      have left, if that's less). When your bankroll is below the
+                      table minimum there is just NEXT HAND.
+
+   Whenever a new hand or prompt comes up, the play buttons ignore taps for a
+   moment (under half a second), so a double-tap on Deal can't play the hand.
 
 POP-UP CUES
    * A "RESHUFFLE" announcement pauses the table for about two seconds (with a
      shuffle sound) whenever a fresh shoe is about to be dealt — either because
-     the old shoe ran low, or because you just changed the number of decks in
-     Settings (section 11).
+     the old shoe ran low, or because you changed the number of decks in Settings
+     (section 11).
    * A "Config notes" panel appears only if the rules file asks for something this
      version doesn't fully support (see section 10).
 
@@ -230,23 +242,25 @@ your bet. If you can't even cover the table minimum, see section 13.
   6.  THE BASIC-STRATEGY ADVISOR (THE HINT)
 ==============================================================================
 
-During your turn, tap
-
-      💡 Show basic-strategy hint
-
-and the game shows the single best move, like:
+During your turn, tap the 💡 lightbulb at the bottom right and the game shows the
+single best move. With 10 + 3 against a dealer 6, for example:
 
       Basic strategy: Stand
-      Standing (EV +0.15) beats hitting (-0.02) — the dealer's 6 busts about
+      Standing (EV −0.15) beats hitting (−0.24) — the dealer's 6 busts about
       42% of the time, so let them draw.
-      Computed from your rules — cross-check an authoritative chart for the
-      closest calls.
+      Infinite-deck approximation; deck-specific composition effects are not
+      modeled. Cross-check a chart for your rules.
+
+The last line says how the numbers were worked out; it changes with the hand and
+the number of decks.
 
 Tap the lightbulb a second time to hide the hint panel again — it toggles.
 
-If you then make a DIFFERENT move, a note flags it for that hand:
+If you make a DIFFERENT move, hint or no hint, a note flags it and says what it
+costs on average (section 15):
 
-      Basic strategy here was Stand
+      Basic strategy here was Stand. Hitting gives up about 8¢ per $1 bet
+      (≈ $2.05 on this $25 hand).
 
 HOW IT WORKS (and why you can trust it)
    "Basic strategy" is the move that loses the least (or wins the most) on
@@ -258,7 +272,7 @@ HOW IT WORKS (and why you can trust it)
       2. It works out the expected value (EV) of standing, hitting, doubling,
          splitting, and surrendering.
       3. It recommends the highest-EV legal move, and the explanation quotes those
-         real numbers and the dealer's bust chance.
+         real numbers (and the dealer's bust chance, when that is the reason).
 
    Because it's computed, it automatically adapts if you change the rules (H17 vs
    S17, double-after-split, surrender, the double restriction, and so on).
@@ -274,15 +288,31 @@ THE HONEST CAVEAT
    judgment on the knife-edge cells — but for the vast majority of hands it is
    exactly right.
 
-   You can turn hints (and the explanations, and the deviation note) off in the
-   config: teaching.showBasicStrategyHints, explainHints, warnOnStrategyDeviation.
+TURNING IT OFF
+   Settings → Teaching has switches for the hints, the explanations and the
+   mistake notes (section 11).
+
+OTHER HINT STRATEGIES (Settings → Teaching → Hint strategy)
+   The hint and the mistake notes can follow a different strategy instead:
+
+      * Kevin's strategy -- one player's own rules for hard 12-16, read off
+        Kevin's count (section 7). Stand on 12 or more against a dealer 2-6. Hit
+        12-16 against 7 or higher, unless his count is −12 or less. Hit 12
+        against a 2 or 3 when his count is +12 or more. Soft hands, doubles,
+        splits and surrender follow basic strategy.
+      * Mimic the dealer -- hit below 17, stand on 17 or more, never double or
+        split. A baseline for seeing how much basic strategy earns.
+
+   Neither is optimal, and the hint panel says so. When a strategy doesn't cover
+   your hand, the hint falls back to basic strategy and tells you.
 
 
 ==============================================================================
-  7.  CARD COUNTING (HI-LO)
+  7.  CARD COUNTING
 ==============================================================================
 
-As cards appear, the readout under the top bar tracks the Hi-Lo count:
+As cards appear, the readout under the top bar tracks the count. The standard
+system, and the default, is Hi-Lo:
 
       HI-LO    Running +2     True +0.6     5.4 decks
 
@@ -321,12 +351,23 @@ COLOR
 
 WHAT TO DO WITH IT
    Card counters bet MORE when the true count is high (the deck favors them) and
-   less when it's low. The betting simulator (section 8) does not use the count;
-   it's there to study betting systems. Counting here is for your own practice and
-   awareness.
+   less when it's low. The betting simulator (section 8) never sizes a bet from
+   the count; it's there to study betting systems. Counting here is for your own
+   practice and awareness.
 
-   This readout only appears for a normal depleting shoe. Only the Hi-Lo system is
-   built in. Toggle it with teaching.showCardCounting and showTrueCount.
+KEVIN'S COUNT (Settings → Display → Counting system)
+   A second system, one player's own. 9s, 10s and faces count +1, 6-8 count 0,
+   and Aces and 2-5 count −1. That is the REVERSE of Hi-Lo: here a LOW count is
+   the good one. There is no true count; the readout names the deck instead:
+
+      Hot ....... −12 or less: lots of high cards left (green)
+      Normal .... anything in between
+      Cold ...... +12 or more: lots of low cards left (red)
+
+SHOWING AND HIDING IT
+   The readout only appears for a normal depleting shoe. Settings → Display hides
+   it, and Settings → Teaching has a switch for the true count. The count quiz
+   (section 15) hides the numbers and asks you for them.
 
 
 ==============================================================================
@@ -345,17 +386,26 @@ THE CONTROLS
                      there. The idea is that one win recovers all prior losses.
                    * Flat -- bet the same amount every hand. This is the control
                      to compare against.
+                   * Kevin's ladder -- one step up a ladder of bets after each
+                     loss, back to the first step after a win. The ladder is
+                     shown on screen (from $500: $25 → $30 → $50 → $100 →
+                     $200), and its first bet doubles each time the cash does.
+   Cash ÷ bet .. Kevin's ladder only: starting cash divided by the first bet
+                 (20×, 10× or 5×).
+   Hands by .... Who plays the cards: Basic strategy, or Kevin's rules
+                 (section 6).
    Sessions .... How many separate sessions to simulate (1,000 / 2,000 / 5,000).
    Hands each .. How many hands each session plays (50 / 100 / 200).
-   Run simulation  Starts the run; you'll briefly see "Running … sessions…".
+   Run simulation  Starts the run. A counter shows how many sessions are
+                   finished, and "Cancel simulation" stops it.
 
 HOW IT WORKS
    Each simulated session starts from the same bankroll and plays the chosen
-   number of hands using PERFECT basic strategy for the actual play decisions; the
-   betting system only decides HOW MUCH to wager each hand. Sessions end early if
-   they go broke ("ruin"). It runs through the real game engine, so the results
-   reflect this game's exact rules. Each run is a fresh random sample, so the
-   numbers shift a little from run to run.
+   number of hands using basic strategy for the actual play decisions (unless you
+   pick Kevin's rules); the betting system only decides HOW MUCH to wager.
+   Sessions end early if they go broke ("ruin"). It runs through the real game
+   engine, so the results reflect this game's exact rules. Each run is a fresh
+   random sample, so the numbers shift a little from run to run.
 
 READING THE RESULTS
    You get five summary numbers:
@@ -404,7 +454,8 @@ DEALER
 PAYOUTS
    * Blackjack pays 3:2 (a $10 blackjack wins $15). The stingier "6:5" is a config
      option; 3:2 is much better for the player.
-   * Insurance pays 2:1.   * A normal win pays 1:1 (even money).
+   * Insurance pays 2:1.
+   * A normal win pays 1:1 (even money).
 
 PLAYER OPTIONS
    * Double on any first two cards.
@@ -427,7 +478,10 @@ late surrender), which is quite player-friendly as blackjack goes.
   10.  CHANGING THE RULES
 ==============================================================================
 
-Every rule lives in ONE file:
+The rules casinos vary most are in the app itself: Settings → Table and Settings →
+Rules (section 11). Those need no files and no rebuild.
+
+Every rule, with its default, lives in ONE file:
 
       config/blackjack-rules.config.js
 
@@ -448,9 +502,8 @@ COMMON KNOBS
    teaching.* ................. turn the hint, explanations, counting readout,
                                 true count, and deviation warnings on or off
 
-   TIP: you don't need to edit this file just to try a different number of
-   decks — the in-game Settings panel (section 11) lets you change it on the
-   fly (1, 2, 4, 6 or 8 decks), without a rebuild.
+   Anything you have changed in Settings is saved on your device and wins over
+   the default in this file.
 
 THE CAPABILITY GUARD
    A few options describe rules this version doesn't fully implement yet. Rather
@@ -464,7 +517,8 @@ THE CAPABILITY GUARD
                                    (US style) instead.
       * player.surrender: 'early' -> treated as late surrender.
       * player.resplitAces / hitSplitAces -> split Aces still get one card each.
-      * teaching.countingSystem other than 'hi-lo' -> the readout uses Hi-Lo.
+      * teaching.countingSystem other than 'hi-lo' or 'kevin' -> the readout uses
+                                   Hi-Lo. ('none' turns it off.)
 
    If you see a config note, that's why.
 
@@ -473,30 +527,43 @@ THE CAPABILITY GUARD
   11.  SETTINGS PANEL
 ==============================================================================
 
-Tap ⚙️ in the top bar to open Settings. Tap the gear again, or tap outside the
-panel, to close it.
+Tap ⚙️ in the top bar to open Settings. Tap DONE, or tap outside the panel, to
+close it.
 
-The options are grouped into TABLE, BANKROLL, and DISPLAY sections.
+The options are grouped into TABLE, RULES, BANKROLL, DISPLAY, APPEARANCE, DEVICE,
+TEACHING and APP sections.
 
 ── TABLE ─────────────────────────────────────────────────────────────────────
 
 NUMBER OF DECKS
    Tap 1, 2, 4, 6 or 8 to choose how many decks are in the shoe. The change
-   waits for the next betting round. If you change it while a
-   hand is in progress, that hand plays out and settles normally on the
-   current shoe — nothing is forfeited — and a note says the setting will
-   apply at the next betting round. Then the shoe is rebuilt at the new size.
+   waits for the next betting round. If you change it while a hand is in
+   progress, that hand plays out and settles normally on the current shoe —
+   nothing is forfeited — and a note says the setting will apply at the next
+   betting round. Then the shoe is rebuilt at the new size.
 
 CUT CARD
    Off by default. Simulates a real dealer's cut card: when on, the table
    picks a random spot in the last third of the shoe (the second half of a
-   single deck), and once dealing reaches it, the shoe reshuffles as soon as the current hand finishes — the dealer
-   doesn't play the shoe all the way down. When off, the shoe is dealt deep,
-   reshuffling only near the end. The cut spot is re-rolled for every fresh
-   shoe, so you can't predict it. A reshuffle here works like any other
-   (section 4): your bankroll is untouched and the card count resets to zero.
+   single deck), and once dealing reaches it, the shoe reshuffles as soon as
+   the current hand finishes — the dealer doesn't play the shoe all the way
+   down. When off, the shoe is dealt deep, reshuffling only near the end. The
+   cut spot is re-rolled for every fresh shoe, so you can't predict it. A
+   reshuffle here works like any other (section 4): your bankroll is untouched
+   and the card count resets to zero.
    The toggle is grayed out under a continuous shuffler (there's no shoe to
    cut).
+
+── RULES ─────────────────────────────────────────────────────────────────────
+
+Match the casino you play at. Changes apply at the next betting round, and the
+hints, chart and drills recompute from them (section 15).
+
+   Dealer on soft 17 ...... Stands (S17) or Hits (H17)
+   Blackjack pays ......... 3 to 2 or 6 to 5
+   Double down on ......... Any 2 cards, 9–11 or 10–11
+   Double after split ..... on or off
+   Surrender .............. on or off
 
 ── BANKROLL ──────────────────────────────────────────────────────────────────
 
@@ -523,17 +590,28 @@ MAX BET
 ── DISPLAY ───────────────────────────────────────────────────────────────────
 
 SHOW CARD COUNT
-   Shows or hides the Hi-Lo readout (section 9) — on by default. Turning it
+   Shows or hides the count readout (section 7) — on by default. Turning it
    off just hides the words and numbers; the count itself keeps tracking
    every card you see in the background, so turning it back on mid-shoe
    picks up exactly where it would have been the whole time. This toggle is
    grayed out and does nothing if card counting isn't turned on for the
    table in the first place (or the shoe uses a continuous shuffler).
 
+COUNTING SYSTEM
+   Hi-Lo (default) or Kevin's count (section 7).
+
 ALTERNATE SOFT VALUE
    Switches how a soft hand's total is shown: "14 · soft" (default) or spelled
    out as "4 or 14 · soft". This only changes the display — the hand is played
    identically either way.
+
+── APPEARANCE ────────────────────────────────────────────────────────────────
+
+Looks only; a choice shows on the table at once.
+
+   Table ........ Emerald (default), Midnight or Noir gold
+   Card face .... Classic (default) or Noir
+   Card back .... Burgundy (default) or Blue. Noir cards have their own back.
 
 ── DEVICE ────────────────────────────────────────────────────────────────────
 
@@ -546,6 +624,29 @@ KEEP SCREEN ON
    On by default. Stops the screen dimming and locking while the app is open
    (it goes back to normal as soon as you leave the app). Grayed out on
    browsers that don't support it.
+
+── TEACHING ──────────────────────────────────────────────────────────────────
+
+   Strategy hints ....... The 💡 button (section 6). On by default.
+   Explain the hint ..... The reason under the hint. On by default.
+   Flag mistakes ........ The note after a play your hint strategy disagrees
+                          with (section 15). On by default.
+   Show true count ...... On by default; Hi-Lo only (section 7).
+   Count quiz ........... Off by default. Hides the count and asks you for it
+                          every 5 hands (section 15).
+   Hint strategy ........ Which strategy the hints and mistake notes follow
+                          (section 6).
+
+── APP ───────────────────────────────────────────────────────────────────────
+
+INSTALL
+   In a browser that can install the app, a button (or, on iPhone, the steps)
+   for putting it on your Home Screen, where it runs full screen and offline.
+
+CHECK FOR UPDATES
+   Looks for a new version. When there is one, tap Done, then UPDATE APP on the
+   table between hands. The app saves your bankroll and settings and reloads
+   itself.
 
 All of these settings (and mute, section 12) are remembered on your device
 between sessions, the same as your bankroll.
@@ -569,12 +670,11 @@ between sessions, the same as your bankroll.
 ==============================================================================
 
 SAVING
-   Your bankroll and all of your Settings (mute, alternate soft value, number
-   of decks, max bet, starting amount, show starting amount, show card count)
-   are saved on your device automatically — the Settings changes save the
-   instant you make them. The bankroll is only saved at safe moments (between
-   hands), so if you close the app mid-hand, that unfinished hand is voided —
-   not charged — when you return.
+   Your bankroll, your practice stats (section 15), mute, and everything in
+   Settings are saved on your device automatically — the Settings changes save
+   the instant you make them. The bankroll is only saved at safe moments
+   (between hands), so if you close the app mid-hand, that unfinished hand is
+   voided — not charged — when you return.
 
 RESETTING
    Tap ↺ in the top bar (between hands), then confirm with "Reset", to reset
@@ -606,7 +706,7 @@ RUNNING OUT
    Insurance ........ A side bet that the dealer has blackjack (offered vs an Ace).
    Penetration ...... How deep into the shoe the dealer deals before reshuffling.
    Shoe ............. The combined stack of decks the cards are dealt from.
-   Running count .... The Hi-Lo tally of cards seen so far.
+   Running count .... The tally of cards seen so far (Hi-Lo or Kevin's).
    True count ....... Running count divided by decks remaining.
    EV ............... "Expected value" — average result of a play, in bets.
    Ruin ............. Losing your entire bankroll.
@@ -637,7 +737,8 @@ INSURANCE
    only 4 of 13 cards (about 31%) are. Taking it is flagged with its cost.
    With the card count on, the hint also prices insurance from the cards seen
    so far — late in a ten-rich shoe it can become worth taking, which is a
-   card-counting play.
+   card-counting play. While the count quiz is on, both stick to the normal
+   odds, so they never give the count away.
 
 THE RULES (Settings → Rules)
    Match the casino you play at: dealer stands or hits soft 17, blackjack pays
@@ -659,8 +760,8 @@ THE PRACTICE SCREEN
            every dealer upcard — generated by the app's advisor for the rules
            in play. H hit, S stand, D double (else hit), Ds double (else
            stand), P split, R / Rs / Rp surrender (else hit / stand / split).
-           For 1–2 deck games the in-game hint uses an exact calculation for the deck size
-           and can differ from the chart on a few close hands.
+           For 1–2 deck games the in-game hint uses an exact calculation for
+           the deck size and can differ from the chart on a few close hands.
 
    Drill   Fast practice on one decision at a time: pick Soft hands, Pairs,
            Hard 12–16 or Everything, choose your move, and see the right

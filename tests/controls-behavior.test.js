@@ -21,9 +21,10 @@ function table(cards, { saved = {}, rules = withRules(), ...options } = {}) {
   const game = createGame(rules, { cards: parseCards([...cards, ...Array(60).fill('9C')]) });
   Object.assign(options, { settings: normalizeSettings(saved, rules, []) });
   mount(root, game, options);
-  const click = (action, value) => listeners.click({ target: { closest: () => ({ dataset: { action, value } }) } });
+  const tap = (action, value) => listeners.click({ target: { closest: () => ({ dataset: { action, value } }) } });
+  const click = (action, value) => { vi.advanceTimersByTime(500); tap(action, value); }; // at a human pace
   const select = (action, value) => listeners.change({ target: { closest: () => ({ dataset: { action }, value }) } });
-  return { game, options, click, select, ui: options.ui };
+  return { game, options, tap, click, select, ui: options.ui };
 }
 
 beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
@@ -54,6 +55,63 @@ describe('the result sound follows the money', () => {
     click('chip', '500'); click('deal'); click('stand');
     vi.runAllTimers();
     only('lose');
+  });
+});
+
+describe('a double-tap never plays a hand that just came up', () => {
+  const cardsOf = (game, i = 0) => game.playerHands[i].cards.length;
+
+  it('after Deal: the second tap is ignored, a later one counts', () => {
+    const { game, tap, click } = table(['5S', '6H', '4D', 'KC']);
+    click('chip', '500'); click('deal');
+    vi.advanceTimersByTime(300);
+    tap('hit');
+    tap('double');
+    expect(cardsOf(game)).toBe(2);
+    expect(game.playerHands[0].stakeCents).toBe(500);
+    tap('hint'); // only decisions wait
+    expect(sound.chip).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(150);
+    tap('hit');
+    expect(cardsOf(game)).toBe(3);
+  });
+
+  it('after Rebet & deal, and leaves the stats alone', () => {
+    const { game, options, tap, click } = table(['TS', '6H', '7D', 'KC', '5S', '9S', '3C', '6S', 'KD']);
+    click('chip', '500'); click('deal'); click('stand');
+    vi.runAllTimers();
+    click('rebet');
+    tap('double');
+    expect(game.phase).toBe(Phase.PlayerTurn);
+    expect(cardsOf(game)).toBe(2);
+    expect(options.stats.decisions).toBe(1); // the first round's stand
+  });
+
+  it('after Deal onto the insurance prompt, and after answering it', () => {
+    const { game, tap, click } = table(['TS', 'AH', '6D', '9C'], { rules: withRules({ player: { insuranceAllowed: true } }) });
+    click('chip', '500'); click('deal');
+    tap('declineInsurance');
+    expect(game.phase).toBe(Phase.Insurance);
+    click('declineInsurance');
+    tap('hit');
+    expect(game.phase).toBe(Phase.PlayerTurn);
+    expect(cardsOf(game)).toBe(2);
+  });
+
+  it('when play moves on to the next split hand', () => {
+    const { game, tap, click } = table(['8S', '6H', '8D', 'TC', '3S', '2S']);
+    click('chip', '500'); click('deal'); click('split'); click('stand');
+    tap('stand');
+    expect(game.activeHandIndex).toBe(1);
+    expect(game.phase).toBe(Phase.PlayerTurn);
+    click('stand');
+    expect(game.phase).toBe(Phase.RoundOver);
+  });
+
+  it('but quick hits on the same hand all count', () => {
+    const { game, tap, click } = table(['2S', '6H', '3D', 'KC', '2D', '4S']);
+    click('chip', '500'); click('deal'); click('hit'); tap('hit');
+    expect(cardsOf(game)).toBe(4);
   });
 });
 
@@ -121,5 +179,44 @@ describe('Check for updates', () => {
     expect(await state.check()).toBe('found');
     registration.update.mockRejectedValueOnce(new Error('offline'));
     expect(await state.check()).toBe('failed');
+  });
+});
+
+describe('Update app always ends in a reload', () => {
+  function pwa(waiting) {
+    const reload = vi.fn();
+    vi.stubGlobal('window', { addEventListener: vi.fn(), location: { reload } });
+    vi.stubGlobal('document', { addEventListener: vi.fn() });
+    const state = {};
+    setupPwa(state, vi.fn());
+    swOptions.onRegisteredSW('sw.js', { waiting, update: vi.fn(async () => {}) });
+    return { state, reload };
+  }
+
+  it('as soon as the new version takes over, even on a first visit', async () => {
+    let changed;
+    const waiting = { state: 'installed', addEventListener: (_name, fn) => { changed = fn; } };
+    const { state, reload } = pwa(waiting);
+    await state.update();
+    waiting.state = 'activating'; changed();
+    expect(reload).not.toHaveBeenCalled();
+    waiting.state = 'activated'; changed();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('after a few seconds if the new version never reports in', async () => {
+    const { state, reload } = pwa({ state: 'installed', addEventListener: vi.fn() });
+    await state.update();
+    vi.advanceTimersByTime(4000);
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('right away if the new version has already taken over', async () => {
+    const { state, reload } = pwa(null);
+    await state.update();
+    vi.advanceTimersByTime(0);
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

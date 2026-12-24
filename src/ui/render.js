@@ -49,8 +49,10 @@ const cardBack = cardBackSvg;
 // of card OBJECTS shown last render (keyed by hand identity): a split swaps the
 // left hand's second card in place, so a plain count would miss that the new card
 // is freshly dealt. The dealer hand (a replaced array) is tracked by count and
-// reset each round.
+// reset when the upcard changes: "Rebet & deal" goes straight from one round to
+// the next without drawing an empty table in between.
 const shownByHand = new WeakMap();
+let shownUpcard = null;
 let shownDealer = 0;
 let holeWasDown = false; // was the hole card face down last render? (drives the flip)
 let prevBetCents = 0;
@@ -84,8 +86,9 @@ function totalLabel(cards, options) {
 }
 
 function renderDealer(g, options) {
-  if (g.dealerCards.length === 0) {
-    shownDealer = 0; // new round
+  if (g.dealerCards[0] !== shownUpcard) {
+    shownUpcard = g.dealerCards[0]; // new round
+    shownDealer = 0;
     holeWasDown = false;
   }
   const hidden = !g.dealerHoleRevealed && g.dealerCards.length > 0;
@@ -451,21 +454,25 @@ const pctText = (p) => `${Math.round(p * 100)}%`;
 /**
  * The note shown after a decision that differs from the selected strategy,
  * with what it cost in the advisor's computed EV (per $1 bet, and in dollars
- * for this hand's bet). Sits just above the controls, next to the hand.
+ * for this hand's bet). Sits just above the controls, next to the hand. While
+ * the count quiz hides the count, insurance is priced from a full shoe: the
+ * odds from the cards seen would give the count away.
  */
-function renderDeviation(d) {
+function renderDeviation(d, g, options) {
   if (!d) return '';
   let html;
   if (d.kind === 'insurance') {
-    if (d.ev < 0) {
-      const lost = -d.ev;
+    const hideCount = !!options.settings?.countQuiz;
+    const { ev, pTen } = hideCount ? insuranceOdds({}, g.rules) : d;
+    if (ev < 0) {
+      const lost = -ev;
       html =
-        `Basic strategy: <strong>never take insurance</strong>. From the cards seen, the hole card is a ten ` +
-        `${pctText(d.pTen)} of the time (it needs over 33%) — insurance gives up about ${formatCostPerDollar(lost)} ` +
+        `Basic strategy: <strong>never take insurance</strong>. ${hideCount ? 'Normally' : 'From the cards seen,'} the hole card is a ten ` +
+        `${pctText(pTen)} of the time (it needs over 33%) — insurance gives up about ${formatCostPerDollar(lost)} ` +
         `per $1 insured (≈ ${formatMoney(Math.round(lost * d.stakeCents))} here).`;
     } else {
       html =
-        `Basic strategy says <strong>no insurance</strong> — but with the cards seen so far (${pctText(d.pTen)} tens left) ` +
+        `Basic strategy says <strong>no insurance</strong> — but with the cards seen so far (${pctText(pTen)} tens left) ` +
         `it is slightly favourable here. That is a card-counting play, not a basic-strategy one.`;
     }
   } else {
@@ -950,6 +957,21 @@ function renderSimResult(r) {
     <p class="sim-caption">${BETTING_SYSTEMS[r.system].label}, hands played by ${r.play === 'kevin' ? "Kevin's rules" : 'basic strategy'}: ${r.count.toLocaleString()} sessions, up to ${r.handsPerSession} completed hands each, from ${formatMoney(rules.table.startingBankroll * 100)}. ${pct(r.pctUp)} finished ahead, ${pct(r.pctDown)} behind. Bars left of the $0 line are losing sessions.</p>`;
 }
 
+const simProgressText = (sim) => `Completed ${sim.progress ?? 0} of ${sim.sessions} sessions…`;
+
+/**
+ * While a simulation runs, only its counter changes. Update it in place: a
+ * rebuild on every tick would end a scroll or swallow a tap on Cancel. Returns
+ * false when the running screen isn't up yet.
+ */
+function updateSimProgress(root, sim) {
+  const bar = sim?.running ? root.querySelector?.('.sim-view progress') : null;
+  if (!bar) return false;
+  bar.value = sim.progress ?? 0;
+  root.querySelector('.sim-status').textContent = simProgressText(sim);
+  return true;
+}
+
 function renderSimulator(g, options) {
   const sim = options.ui?.sim || {};
   const opt = (action, value, current, label) =>
@@ -978,7 +1000,7 @@ function renderSimulator(g, options) {
     ? `<p class="sim-caption">Kevin's rules: stand on 12+ against a dealer 2–6; hit 12–16 against 7 or higher unless his count is −${KEVIN_STRATEGY.countCutoff} or less; hit 12 against 2–3 at +${KEVIN_STRATEGY.countCutoff} or more. Soft hands, doubles, splits and surrender follow basic strategy.</p>`
     : '';
   const body = sim.running
-    ? `<div class="sim-status" role="status">Completed ${sim.progress ?? 0} of ${sim.sessions} sessions…</div>
+    ? `<div class="sim-status" role="status">${simProgressText(sim)}</div>
       <progress max="${sim.sessions}" value="${sim.progress ?? 0}" aria-label="Simulation progress"></progress>
       ${btn('cancelSim', 'Cancel simulation')}`
     : sim.error ? '<div class="sim-status" role="alert">Simulation could not finish. Please try again.</div>'
@@ -1079,7 +1101,7 @@ function renderContent(root, g, options = {}) {
         }
         ${renderPlayer(g, options)}
       </div>
-      ${renderDeviation(options.ui?.deviation)}
+      ${renderDeviation(options.ui?.deviation, g, options)}
       ${renderInstallHint(g, options)}
       ${renderControls(g, options)}
       ${
@@ -1169,14 +1191,19 @@ function restoreTableScroll(root, g, prevScroll) {
 // the dealer's turn), so the first render with a usable one can give focus back.
 let focusWaiting = false;
 
+// The simulator screen or Practice tab at the last render, to keep its scroll position.
+let lastScreen = '';
+
 /** Whole-tree renders retain keyboard focus and scroll position where possible. */
 export function render(root, g, options = {}) {
+  if (options.ui?.view === 'sim' && updateSimProgress(root, options.ui.sim)) return;
   const active = root.ownerDocument?.activeElement;
   const action = root.contains?.(active) ? active?.dataset?.action : null;
   const value = active?.dataset?.value;
   const refocus = !!action || (focusWaiting && (!active || active === root.ownerDocument.body));
   const scroll = root.querySelector?.('.settings-panel')?.scrollTop ?? 0;
   const tableScroll = root.querySelector?.('.table-area')?.scrollTop ?? null;
+  const screenScroll = root.querySelector?.('.sim-scroll')?.scrollTop ?? 0;
   // Mid-reveal, draw the partially-revealed view of the already-settled round.
   const reveal = options.ui?.reveal;
   const view = reveal != null ? stagedView(g, reveal) : g;
@@ -1184,6 +1211,10 @@ export function render(root, g, options = {}) {
   restoreTableScroll(root, view, tableScroll);
   const panel = root.querySelector?.('.settings-panel');
   if (panel) panel.scrollTop = scroll;
+  const screen = [options.ui?.view, options.ui?.train?.tab].join();
+  const screenBody = root.querySelector?.('.sim-scroll');
+  if (screenBody && screen === lastScreen) screenBody.scrollTop = screenScroll;
+  lastScreen = screen;
   focusWaiting = false;
   if (refocus) {
     const matches = [...(root.querySelectorAll?.('[data-action]') ?? [])];

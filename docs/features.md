@@ -31,7 +31,7 @@ Blackjack Trainer is an **offline practice app for blackjack**, built to be inst
 - **Data used/changed:** `game.bankrollCents` (stake deducted), `game.playerHands`, `game.dealerCards`, `shoe.seenCards`.
 - **Expected result:** Cards are dealt in the order player, dealer-up, player, dealer-hole, with a dealing animation; the game moves into the Insurance prompt, the player's turn, or straight to a round result if someone has blackjack.
 - **Related features:** Dealer Peek & Blackjack Check, Insurance, Reshuffle Announcement.
-- **Notes:** If the shoe has reached its reshuffle point, or the deck count was changed in Settings, dealing first pauses on a 2-second "RESHUFFLE" announcement.
+- **Notes:** If the shoe has reached its reshuffle point, or the deck count was changed in Settings, dealing first pauses on a 2-second "RESHUFFLE" announcement. When a new hand or prompt comes up, play decisions are ignored for 0.4 seconds (`guardNewTurn()` in [controls.js](src/ui/controls.js)), so a double-tap on Deal or "Rebet & deal" can't play the hand.
 
 ### Dealer Peek & Blackjack Check
 - **Purpose:** Resolve an immediate dealer or player blackjack before any player decisions, matching real US-table rules.
@@ -123,7 +123,7 @@ Blackjack Trainer is an **offline practice app for blackjack**, built to be inst
 - **Purpose:** Flag when a move differs from the selected strategy, and say what it cost.
 - **Triggering action:** Automatic after hit/stand/double/split/surrender (and taking insurance), when Settings → Teaching → Flag mistakes is on.
 - **Screen/component:** `gradeDecision()` [controls.js](src/ui/controls.js); `decisionCost()`/`insuranceOdds()` [mistakes.js](src/teaching/mistakes.js); `renderDeviation()` [render.js](src/ui/render.js), just above the controls.
-- **Expected result:** e.g. "Basic strategy here was **Hit**. Standing gives up about 26¢ per $1 bet (≈ $1.31 on this $5 hand)." — the gap between the two computed EVs. Taking insurance shows its cost priced from the cards seen (never the hole card). Purely informational; every graded decision is also recorded in stats.
+- **Expected result:** e.g. "Basic strategy here was **Hit**. Standing gives up about 26¢ per $1 bet (≈ $1.31 on this $5 hand)." — the gap between the two computed EVs. Taking insurance shows its cost priced from the cards seen (never the hole card), or from a full shoe while the count quiz is on, so the note can't give the count away. Purely informational; every graded decision is also recorded in stats.
 
 ### Insurance Hint
 - **Purpose:** Teach the insurance decision (basic strategy: always decline).
@@ -172,7 +172,7 @@ Blackjack Trainer is an **offline practice app for blackjack**, built to be inst
 - **Triggering action:** Tap 📊 to open the simulator, pick a betting system / number of sessions / hands per session, then tap "Run simulation".
 - **Screen/component:** [controls.js:142-165](src/ui/controls.js); [render.js:557-584](src/ui/render.js); the engine is [src/sim/simulator.js](src/sim/simulator.js).
 - **Data used/changed:** Doesn't touch the live game at all — it plays thousands of independent, simulated sessions through the same engine that runs the real game.
-- **Expected result:** Shows a "Running…" state, then summary stats (mean, median, % of sessions that went bust, best/worst session) and a histogram of the profit/loss spread.
+- **Expected result:** Shows a live count of finished sessions with "Cancel simulation" (updated in place, so the screen keeps its scroll position), then summary stats (mean, median, % of sessions that went bust, best/worst session) and a histogram of the profit/loss spread.
 - **Related features:** Betting Systems.
 
 ### Betting Systems

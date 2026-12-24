@@ -1,7 +1,11 @@
 import { registerSW } from 'virtual:pwa-register';
 
+/** Reload this long (ms) after asking for an update, even if the new version never reports in. */
+const UPDATE_TIMEOUT = 5000;
+
 /** Updates wait for an explicit click between hands; no mid-round reload. */
 export function setupPwa(state, refresh) {
+  let worker; // the service worker registration
   const update = registerSW({
     immediate: true,
     // First install only: flash a brief "ready for offline" toast, then hide it.
@@ -14,6 +18,7 @@ export function setupPwa(state, refresh) {
     onNeedRefresh() { state.updateAvailable = true; refresh(); },
     onRegisterError() { state.error = true; refresh(); },
     onRegisteredSW(_url, registration) {
+      worker = registration;
       if (registration?.active) { state.ready = true; refresh(); }
       const check = () => registration?.update().catch(() => {});
       // For the Settings button: what the check found (see UPDATE_STATUS in render.js).
@@ -28,5 +33,14 @@ export function setupPwa(state, refresh) {
       });
     },
   });
-  state.update = () => update(true);
+  // The plugin reloads only if the page was already running under a service worker
+  // when it opened, which is never true on a first visit. The table stays locked
+  // until the reload (progress is saved by then), so make sure one always comes.
+  state.update = async () => {
+    const reload = () => window.location.reload();
+    const next = worker?.waiting;
+    next?.addEventListener('statechange', () => { if (next.state === 'activated') reload(); });
+    await update(true);
+    setTimeout(reload, next ? UPDATE_TIMEOUT : 0);
+  };
 }

@@ -68,6 +68,18 @@ export function mount(root, game, options = {}) {
     sim: { system: 'martingale', play: 'basic', ratio: KEVIN_RATIOS[0], sessions: 2000, hands: 100, result: null, running: false },
   });
 
+  // A new hand puts Split / Double / Hit right where Deal or "Rebet & deal" was, so
+  // the second tap of a quick double-tap would play it. Whenever a different hand
+  // or prompt comes up, decisions are ignored for a moment.
+  const turnKey = () => [game.phase, game.activeHandIndex, game.playerHands.length].join();
+  let shownTurn = turnKey();
+  let decisionsFrom = 0;
+  function guardNewTurn() {
+    if (turnKey() === shownTurn) return;
+    shownTurn = turnKey();
+    decisionsFrom = performance.now() + DOUBLE_TAP_MS;
+  }
+
   let worker = null;
   function stopSimulation() {
     worker?.terminate();
@@ -96,6 +108,7 @@ export function mount(root, game, options = {}) {
     const el = event.target.closest('[data-action]');
     if (!el || el.disabled) return;
     let action = el.dataset.action;
+    if (TURN_ACTIONS.includes(action) && performance.now() < decisionsFrom) return;
     unlockAudio(); // a real user gesture — unlock/resume audio
     syncWakeLock(); // (re)acquire the screen wake lock if it's wanted and was dropped
 
@@ -477,6 +490,7 @@ export function mount(root, game, options = {}) {
    * ignored while `ui.reveal` is set. Skipped under prefers-reduced-motion.
    */
   function showResult(action, phaseBefore) {
+    guardNewTurn();
     const roundJustEnded = game.phase === Phase.RoundOver && phaseBefore !== Phase.RoundOver;
     if (roundJustEnded) {
       recordRound(stats, roundNet(game));
@@ -558,6 +572,9 @@ export function mount(root, game, options = {}) {
 }
 
 const DECISIONS = ['hit', 'stand', 'double', 'split', 'surrender'];
+const TURN_ACTIONS = [...DECISIONS, 'takeInsurance', 'declineInsurance'];
+/** How long (ms) decisions are ignored after a new hand or prompt comes up. */
+const DOUBLE_TAP_MS = 400;
 
 /**
  * Grade a decision against the selected hint strategy, before it is applied.

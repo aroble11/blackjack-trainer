@@ -54,7 +54,7 @@ double-after-split), **late surrender**, **insurance**, dealer play with US
 **peek**, blackjack/bust/push detection, 3:2 (or 6:5) payouts, chip betting, and
 bankroll tracking.
 
-Plus a **basic-strategy advisor** (tap *💡 Show basic-strategy hint* during your
+Plus a **basic-strategy advisor** (tap the 💡 lightbulb during your
 turn): it recommends the optimal move with a plain-language why and flags it when
 you deviate. See [Strategy hints](#strategy-hints) for how it's derived.
 
