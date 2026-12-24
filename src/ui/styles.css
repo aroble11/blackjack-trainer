@@ -1262,7 +1262,8 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--paper); ou
 .game-notice, .pwa-status { font-size: .75rem; margin: .3rem .5rem; }
 .pwa-status:empty { display: none; }
 .pwa-status .btn { min-height: 32px; padding: .25rem .65rem; margin-left: .4rem; }
-progress { width: 100%; accent-color: var(--accent); }
+/* No shrinking: on a short screen the simulator column would squash the bar to nothing. */
+progress { flex-shrink: 0; width: 100%; accent-color: var(--accent); }
 /* The hint and surrender buttons float just above the controls, exactly where the
    mistake note sits: leave their column free so they stay visible and tappable. */
 .deviation-note:has(~ .controls :is(.hint-fab, .surrender-fab)) { margin-right: 2.9rem; }
